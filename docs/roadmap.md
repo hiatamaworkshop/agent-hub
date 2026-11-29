@@ -24,8 +24,6 @@ Open items are written as `### C<n>. Title` sections under "Items" at the end (d
 
 In the order they will be taken up. Only items without a status line and blocked items are listed (titles come from the index). Reordering is a human's decision.
 
-- [ ] C91
-
 (Items with a status line are listed under "Items".)
 
 ## P0: One round trip in one session (done 2026-10-16)
@@ -707,6 +705,11 @@ In the order they will be taken up. Only items without a status line and blocked
   - Changed: design.md §5, §6.1b, §6.1al, §6.3 (B1, B3), §7; docs/proofs.md D17; CLAUDE.md map; `tools/probe/v2/` (its own `package.json`) and `tools/probe/README.md`. Commit `9de0b01`. C197 held until a release delivers.
   - Checked: `npm test` 883 pass, 0 fail (3 of 4 runs; one run failed one assertion, not identified, the change being docs and a probe only); `docs:check` 0 errors.
   - Not checked: the escape, `meta` and question cases on `2026-07-28` (nothing delivered to look at); no reviewer read it.
+- [x] C91 The human's open requests on the map (2026-11-29, closed on the user's word; no reviewer connected)
+  - Found 2026-10-31 in a review of C78; decided 2026-11-29 in the planning session: C129's `awaitingReply.seqs` minus every Mailbox's `outgoing.to[].seqs` gives the human's requests, with no Hub change (an `outgoing` for the human was not taken). Worked in the planning session, without a team.
+  - Changed: `public/index.html` (`humanRequestEdgesOf` in `teamModel()`, edges from `You`; a Message at hand not sent by the human is left out; `You` as the sender on the chip and in the pane), `tools/dev/ui-check.mjs` (scenes `c91.leader`), docs/usage.md (the map), design.md §3.2 (the map). Commits `8a8a53a`, `52817bc`.
+  - Checked: the five `c91.leader` checks (the chip from You at a Stopped leader, no duplicate for a Mailbox's request, the pane, Forward to… and drag, gone after the reply with `Closed:`); the first and third fail on the old `index.html` (a scratch worktree); `npm test` 888 pass; `ui:check` no NG; `docs:check` 0 errors. Done-when wording not changed.
+  - Not checked: no reviewer read it. Not shown by design: the human's request still unread (`awaitingReply` counts only handed-over requests), while a Mailbox's unread request is shown; usage.md and §3.2 say so.
 - [x] C186 The map's nodes show the `?` of a guessed Working (2026-11-23, closed after the review)
   - Raised 2026-11-21 in the C183 review: the map's nodes said `Working` where the card said `Working?` for a session without Events. Decided 2026-11-23 (the planning session, no open question): the node takes `st.guess` the way the card does.
   - Changed: `public/index.html` (`stateTitleOf`, shared by `stateLine` and `mapNodeOf`; the node adds `?` and the guess tooltip when `guess`), `tools/dev/ui-check.mjs` (map scenes `nevmap.deployer` and `ag.deployer`), docs/proofs.md S11. Commit `823dcab`.
@@ -1207,21 +1210,6 @@ Raised 2026-10-30 as the second step of C76. A separate, non-LLM program and ord
 - 2026-11-09: a timer would not have caught C142's case (the deployer stayed `Working` after a Hub outage, so it was never `Stopped, no reply`). C142 goes first.
 
 Open: the opt-in setting that allows sending without a human's Send, and the boundary it needs in design.md §2; how "no activity" is judged without vendor hooks (last Message sent, last `inbox` call, attachment heartbeat); how it is run (`npm run watcher`, a second compose service). Decide after using C76's button for a while.
-
-### C91. The human's open requests on the map
-
-Found 2026-10-31 in a review of C78. The map's chips come from `backlog.outgoing.to[].seqs`, and `outgoing` counts only what a Mailbox sent (`from.type === 'mailbox'` in `src/hub/store.ts`). A request from the human is not in anyone's `outgoing`, so the most common stop, the human's request to a `leader` that is Stopped, has no chip: the leader's card state shows it, but it cannot be expanded or forwarded from the map. The receiver's `backlog.awaitingReply` and `unread` have only a count and the oldest seq, which is not enough for one chip per request (the reason C78 added `seqs`).
-To decide: where the seqs come from (`seqs` on the receiver's `awaitingReply` and `unread`, or an `outgoing` for the human across its user ids `browser` / `cli`), and how the chip is drawn (an edge from the human node, which runs along the role order, unlike a Mailbox's request to the human).
-Decided 2026-11-29 (the user's word, in the planning session): C129 has since added `awaitingReply.seqs` (capped at `AWAITING_SEQS_MAX`), so the UI derives the human's requests without a Hub change: a receiver's `awaitingReply.seqs` minus every Mailbox's `outgoing.to[].seqs` leaves the requests nobody's `outgoing` holds, which are the human's. An `outgoing` for the human on the Hub was not taken.
-
-#### Done when
-- [x] On the map, each request the human sent that is still awaiting a reply is one chip at the Mailbox that owes it, drawn from `You` (seqs: the receiver's `awaitingReply.seqs` minus every Mailbox's `outgoing.to[].seqs`; no Hub change).
-- [x] The chip opens, shows its Message in the pane, and can be forwarded by drag and by "Forward to…", like a Mailbox's request chip.
-- [x] A `ui:check` scene: the human's request to a Stopped leader shows one chip at the leader; it disappears once the leader replies.
-- [x] docs/usage.md "Seeing where requests wait (the map)" says the human's requests are chips too.
-- [x] `npm test`, `npm run ui:check` and `npm run docs:check` pass.
-
-Progress (2026-11-29, worked in the planning session, no team): `humanRequestEdgesOf` in `public/index.html` adds the edges to `teamModel()`; a Message at hand whose sender is not the human is left out. `ui:check` scenes `c91.leader` (five checks: the chip from You at a Stopped leader, no duplicate chip for a Mailbox's request, the pane, Forward to… and drag, gone after the reply with `Closed:` in the pane). The first and third fail on the old `index.html` (checked in a scratch worktree). `npm test` 888 pass, `ui:check` no NG, `docs:check` 0 warnings. design.md §3.2 (the map) updated. Not shown: the human's request still unread (`awaitingReply` counts only handed-over requests); usage.md says so. No review yet.
 
 ### C105. Switch between projects with running teams from the page header
 Status: held(after the user has run teams in two projects side by side)
