@@ -24,6 +24,10 @@ Open items are written as `### C<n>. Title` sections under "Items" at the end (d
 
 In the order they will be taken up. Only items without a status line and blocked items are listed (titles come from the index). Reordering is a human's decision.
 
+- [ ] C22
+- [ ] C136
+- [ ] C123
+
 (Items with a status line are listed under "Items".)
 
 ## P0: One round trip in one session (done 2026-10-16)
@@ -1131,9 +1135,20 @@ Status: held(until Claude Code supports MCP Events)
 Add `io.modelcontextprotocol/events` (`events/stream`) to the shim (design.md §7).
 
 ### C22. Deriving "reflected" for requests on an item from changes in the index
-Status: proposed
 
-After a request with `meta.item: C<n>` is sent, if in an index that arrived through `docs:index` that item's done-when checks increased, or its section disappeared and became `[x] C<n>` / `[-] C<n>`, show reflected on the card (design.md §3.16). Show facts in the repository before the reply (self-report). The index needs the IDs of closed items and how they closed (`refs` of `parseRoadmap` is the material).
+After a request with `meta.item: C<n>` is sent, if in an index that arrived through `docs:index` that item's done-when checks increased, or its section disappeared and became `[x] C<n>` / `[-] C<n>`, show reflected on the card (design.md §3.16). Show facts in the repository before the reply (self-report).
+- Decided 2026-11-29 in the planning session. The material is already there: the index carries `conditions.done` per item and `closed` (`id`, `mark`) since C141, and a request built from a card carries `meta.item` with `promise` and `conditions` (protocol.md §2). What is missing is the done count at send time, so the UI adds it to `meta.item`; the Hub passes `meta.item` through without interpreting it, so no Hub change.
+- Only requests the human wrote count (as for requested / reported today). A request sent before this change has no `done` and keeps today's tag. Reflected is shown even without a reply: the repository is the source of truth, the reply is a delivery signal (§3.16).
+
+#### Done when
+- [ ] A request built from an item card carries the item's done count at send time as `meta.item.done` (a number), and protocol.md §2's `meta.item` describes it as optional (a request without it is read as before).
+- [ ] An item card shows `reflected` in place of `requested` / `reported` when the index's `conditions.done` for that item is greater than the latest request's `meta.item.done`; with `done` absent or not greater, the card shows what it shows today.
+- [ ] When the item has left the index's `items` and is in its `closed` (`x` or `-`), its closed row shows `reflected` with the seq of the latest request with that `meta.item.id` and project.
+- [ ] The derivation is a function in `src/shared/card-state.js` with unit tests in `card-state.test.ts` for: done increased, done unchanged, no `done` in meta, closed `x`, closed `-`, and a request from a Mailbox (not counted).
+- [ ] `npm run ui:check` has a scene for an item card showing `reflected` and one for a closed row showing it.
+- [ ] design.md §3.15 lists `reflected` among the item card's tags, §3.16's "Judging reflected" names the function, and docs/proofs.md has a row for `reflected` naming the tests and the scenes.
+- [ ] No Hub endpoint or field is added (`src/hub/` unchanged).
+- [ ] `npm run typecheck`, `npm test`, `npm run ui:check` and `npm run docs:check` pass.
 
 ### C23. Prompting the sorting of requests without an item
 Status: proposed
@@ -1216,18 +1231,26 @@ Status: held(after the user has run teams in two projects side by side)
 
 Raised 2026-11-01 by the user: projects where a team was started could show as tab-like buttons, so switching is one press (today it is the project selector above the sidebar). The user wants to run two teams first and decide then. design.md §3.2 chose a selector over tabs so waits in other projects are not missed (`N waiting in other projects`); buttons have to keep that.
 
-### C123. Send `docs:check` results to the Hub, and check `CHANGED` for missing docs
-Status: proposed
+### C123. Send `docs:check` results to the Hub with the index
 
 Split from C9 on 2026-11-03 (design.md §3.12, layer 1). The Hub does not read the working tree (§3.8), so the checks run on the host, in the leader's checking steps or a Stop hook, and their results would be sent to the Hub as a notice or Event and shown in the UI.
-The other half: a deployer's reply whose `CHANGED` lists `src/` but no `docs/`. Whether that is read by the Hub (the shape of `CHANGED` is not declared yet; C11) or by the leader's checking steps is open.
+- Decided 2026-11-29 in the planning session, narrowed to the results. `docs:index` already runs the roadmap checks before sending (`src/docs-check/send-index.ts`) and prints the errors only in the terminal; it runs at a team's start and in the commit hook, so the results ride on the index, with no new hook. Older Hubs discard keys they do not know in `PUT /indexes` (protocol.md §3), so an older Hub keeps working.
+- The other half (a deployer's `CHANGED` listing `src/` but no `docs/`) moved to C198, since the shape of `CHANGED` waits for C11.
+
+#### Done when
+- [ ] `docs:index` sends the result of the same checks `npm run docs:check` runs on that ledger (errors and warnings; for this repository's own roadmap also the checks of its other documents) as `check: { errors, warnings, findings: [{ level, file, line?, message }] }` with the index, and still sends a ledger that has errors, as it does today.
+- [ ] protocol.md §3 describes `check` on `PUT /indexes` and `GET /indexes`; an index without `check` (an older `docs:index`) is kept and read as "not checked", not as "no findings".
+- [ ] The UI's Items pane shows the count of errors and warnings for that index, and lists the findings (as text, never as HTML) when opened; nothing is shown for a clean check, and "not checked" for an index without `check`.
+- [ ] Tests cover sending `check` (send-index), keeping and returning it (Hub), and an index without it; `npm run ui:check` has a scene with findings and one without `check`.
+- [ ] docs/conventions-log.md has a line for the index's new key, with how to read an index without it.
+- [ ] `npm run typecheck`, `npm test`, `npm run ui:check` and `npm run docs:check` pass.
 
 
 ### C136. Give each working convention its lineage and function, and re-check its status
-Status: proposed
 
 Raised 2026-11-06 in the planning session, after the comparison with mcp_agent_mail and open-agent-bridge (design.md §8.6). Direction from the user: agent-hub is meant to be adopted by others, and to embody the practices that have supported development in a form that still holds when the practitioner is an AI (stateless, replaceable, inclined to agree). §1.2 already sorts conventions by what they do, but its table does not say which traditional practice each one descends from, its statuses were last checked on 2026-10-31, and it does not say which enforcement runs in a project other than this repository (the repository-specific checks of `docs:check` do not; other projects get the roadmap rules only).
 - Idea: add the columns "Descends from" and "Function it keeps" to the §1.2 table; re-check each Status against the repository; list the practices the table lacks, with a reason for each one not added. Candidates to judge, not to assume: the definition of done (the ledger's done-when), handoff and onboarding documents, release and rollback. Commit trailers (C81) and approval levels by reversibility (C83) were rejected on 2026-10-30; do not reopen them here without new evidence.
+- Decided 2026-11-29 in the planning session, with the done-when lines below as written.
 - Why: the lineage is what an adopter understands at a glance ("this is code review, for reviewers who agree too easily"), and it is the part that a copy of the documents does not carry without the checks behind it.
 - Documentation only. Which "Partly" row to strengthen first is decided afterwards, as separate items.
 
@@ -1279,3 +1302,8 @@ Raised 2026-11-25 with C196. If Claude Code registers a channel server that nego
   - Starting the stream: `hub.start()` runs in `server.oninitialized` (`src/shim/main.ts`). `2026-07-28` has no `initialize` / `notifications/initialized`, so it needs another trigger (after `server/discover`, or the first request).
   - Antigravity moves too: App 2.34 sends `server/discover` first and falls back only on `-32601` (§6.1ai). Once the shim answers `server/discover`, the `inbox()` path goes to `2026-07-28` as well, so the Idea's "keep answering `2025-11-25`" does not keep it there; verify Antigravity's route (`_meta` clientInfo, instructions) alongside Claude Code.
   - Unblock signals: on the `tools/probe/v2/` re-check, watch both whether `notifications/claude/channel` is delivered on `2026-07-28` and whether the client's `_meta` capabilities advertise `io.modelcontextprotocol/events` (Claude Code may leave Channels on `2025-11-25` and go to Events on `2026-07-28`; §6.1al, §7).
+
+### C198. Check a deployer's `CHANGED` for missing docs
+Status: held(after C11; the shape of `CHANGED` is not declared yet)
+
+Split from C123 on 2026-11-29. A deployer's reply whose `CHANGED` lists `src/` but no `docs/` is a likely case of docs falling behind (design.md §3.12, layer 1). Whether it is read by the Hub (once C11 declares message shapes) or by the leader's checking steps is open.
