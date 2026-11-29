@@ -14,7 +14,7 @@ After compaction this map is back but the sections you read are not (the large d
 - [docs/proofs.md](docs/proofs.md) — what proves each promise: one row per delivery guarantee (protocol.md §4) and per card state (design.md §3.15), with the test, `ui:check` scene or §6 entry that shows it, or `none`. Read it before saying a guarantee is tested, and when choosing what to test next
 - [docs/design.md](docs/design.md) (about 1,200 lines)
   - §1.1 Positioning — what we own and what we borrow, criteria for continuing, the direction of adoption by others (2026-11-06)
-  - §1.2 Working conventions — the thesis, the input envelope, trust on evidence, and where each convention is enforced (or not yet; e.g. sycophancy → reviewer `breaks when:`)
+  - §1.2 Working conventions — the thesis, the input envelope, trust on evidence, and the conventions table: each convention's lineage and function, where it is enforced (or not yet; e.g. sycophancy → reviewer `breaks when:`), and whether that reaches other projects
   - §2 Requirements / Non-goals — no automatic forwarding, no autonomous orchestration
   - §3.1 Why the Hub and the shim are separate
   - §3.2 Components — the roles of the Hub / shim / hooks / UI, details of the UI's behavior (including thread filtering)

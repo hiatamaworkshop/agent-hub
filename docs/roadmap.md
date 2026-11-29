@@ -24,7 +24,6 @@ Open items are written as `### C<n>. Title` sections under "Items" at the end (d
 
 In the order they will be taken up. Only items without a status line and blocked items are listed (titles come from the index). Reordering is a human's decision.
 
-- [ ] C136
 - [ ] C123
 
 (Items with a status line are listed under "Items".)
@@ -714,6 +713,12 @@ In the order they will be taken up. Only items without a status line and blocked
   - Checked (leader): `npm run typecheck` clean; `npm test` 903 pass, 0 fail; `npm run ui:check` 256 ok, 0 NG; `npm run docs:check` 0 errors.
   - Not checked: no review (no reviewer connected); no ui:check scene with differently spelled projects (unit tests only); no run against a live team Hub in a browser.
   - User decision: (1) R1 lists the new tests (2026-11-29).
+- [x] C136 Give each working convention its lineage and function, and re-check its status (2026-11-29, closed on the user's word; no reviewer connected)
+  - Found/decided: raised 2026-11-06 after the comparison with mcp_agent_mail and open-agent-bridge (design.md §8.6); decided 2026-11-29 in the planning session; done there, documentation only.
+  - Changed: design.md §1.2 (the columns "Descends from", "Function it keeps" and "In other projects"; the re-check date; Status corrected for tests (CI, C174), incidents (`checkProofs`) and Forgetting (`session-restore.mjs`, C129); four rows added: done-when met as written, docs with the specification, old forms readable, a dependency re-verified on its new version (C172); practices not added, with reasons), CLAUDE.md map line.
+  - Pointers from rows not fully enforced: C11, C198, C4, C10; the rest say not planned, with a reason (publishing and deleting data, affected tests while working, the incidents check, a direction-first reply, objections from other roles, the conventions-log check). No item filed.
+  - Checked: each Status against `tools/dev/roles/*.md`, `src/team/agent.ts`, `src/team/hooks.ts`, `src/team/git-hook.ts`, `tools/hooks/`, `src/docs-check/repo.ts`, `src/shared/roadmap.ts`, `src/team/startlog.ts`, `.github/workflows/ci.yml`; `docs:check` 0 errors.
+  - Not checked: no review (no reviewer connected).
 - [x] C91 The human's open requests on the map (2026-11-29, closed on the user's word; no reviewer connected)
   - Found 2026-10-31 in a review of C78; decided 2026-11-29 in the planning session: C129's `awaitingReply.seqs` minus every Mailbox's `outgoing.to[].seqs` gives the human's requests, with no Hub change (an `outgoing` for the human was not taken). Worked in the planning session, without a team.
   - Changed: `public/index.html` (`humanRequestEdgesOf` in `teamModel()`, edges from `You`; a Message at hand not sent by the human is left out; `You` as the sender on the chip and in the pane), `tools/dev/ui-check.mjs` (scenes `c91.leader`), docs/usage.md (the map), design.md §3.2 (the map). Commits `8a8a53a`, `52817bc`.
@@ -1234,22 +1239,6 @@ Split from C9 on 2026-11-03 (design.md §3.12, layer 1). The Hub does not read t
 - [ ] docs/conventions-log.md has a line for the index's new key, with how to read an index without it.
 - [ ] `npm run typecheck`, `npm test`, `npm run ui:check` and `npm run docs:check` pass.
 
-
-### C136. Give each working convention its lineage and function, and re-check its status
-
-Raised 2026-11-06 in the planning session, after the comparison with mcp_agent_mail and open-agent-bridge (design.md §8.6). Direction from the user: agent-hub is meant to be adopted by others, and to embody the practices that have supported development in a form that still holds when the practitioner is an AI (stateless, replaceable, inclined to agree). §1.2 already sorts conventions by what they do, but its table does not say which traditional practice each one descends from, its statuses were last checked on 2026-10-31, and it does not say which enforcement runs in a project other than this repository (the repository-specific checks of `docs:check` do not; other projects get the roadmap rules only).
-- Idea: add the columns "Descends from" and "Function it keeps" to the §1.2 table; re-check each Status against the repository; list the practices the table lacks, with a reason for each one not added. Candidates to judge, not to assume: the definition of done (the ledger's done-when), handoff and onboarding documents, release and rollback. Commit trailers (C81) and approval levels by reversibility (C83) were rejected on 2026-10-30; do not reopen them here without new evidence.
-- Decided 2026-11-29 in the planning session, with the done-when lines below as written.
-- Why: the lineage is what an adopter understands at a glance ("this is code review, for reviewers who agree too easily"), and it is the part that a copy of the documents does not carry without the checks behind it.
-- Documentation only. Which "Partly" row to strengthen first is decided afterwards, as separate items.
-
-#### Done when
-- [ ] design.md §1.2's table has, for every row, the traditional practice it descends from and the function it keeps.
-- [ ] Every row's Status was re-checked against the repository (the named files and checks) and corrected where stale; the section records the date of the check.
-- [ ] Each practice the table lacks was either added as a row or listed with a one-line reason for leaving it out.
-- [ ] The table says, for each enforcement, whether it runs in a project other than this repository.
-- [ ] Each row that is not fully enforced either points to a `C<n>` item (proposed) or says it is not planned, with the reason.
-- [x] `npm run docs:check` passes.
 
 ### C154. Draft a run from the plan in the UI
 Status: held(after C153; decide once runs written by hand show what the draft needs)
