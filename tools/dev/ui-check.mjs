@@ -925,6 +925,71 @@ try {
     { headerSent, dayChanged, sameDayText })
   await evaluate(`chooseProject(${JSON.stringify(liveFilterBefore)})`)
 
+  // reflected (C22): an item card shows it when the index's done count grew after the request (meta.item.done), with no reply; a closed row shows
+  // it with the seq of the request on that item. The page's request carries the done count the index has at send time, not at draft time
+  const reflCwd = join(work, 'refl')
+  const reflSource = 'docs/refl.md'
+  await api('POST', '/mailboxes/refl.deployer/attach', { client: 'claude-code', role: 'deployer', cwd: reflCwd, sessionId: 's-refl-dep' })
+  const reflReq = (id, done) => ({ kind: 'request', to: { type: 'mailbox', id: 'refl.deployer' }, body: `GOAL: ${id} refl`, meta: { item: { id, project: reflCwd, source: reflSource, promise: null, ...(done === undefined ? {} : { done }) } } })
+  await api('POST', '/messages', reflReq('C1001', 1)) // done 1 when sent, the index says 2 below: reflected
+  const reflR1 = await seqOf('GOAL: C1001 refl')
+  await api('POST', '/messages', reflReq('C1002', 1)) // done 1 when sent, still 1: not reflected
+  await api('POST', '/messages', reflReq('C1004')) // no done in meta (a request from before C22): not reflected
+  await api('POST', '/messages', reflReq('C1005', 0)) // C1005 is closed below (x): its row shows reflected
+  const reflR5 = await seqOf('GOAL: C1005 refl')
+  await sleep(1000)
+  const reflIndex = (r7Done) => ({
+    items: [
+      itemOf('C1001', 'reflected 一つ目', 'decided', { conditions: { done: 2, total: 3 }, line: 3 }),
+      itemOf('C1002', 'done が変わらない', 'decided', { conditions: { done: 1, total: 2 }, line: 4 }),
+      itemOf('C1004', 'done のない依頼', 'decided', { conditions: { done: 1, total: 2 }, line: 5 }),
+      itemOf('C1007', '送るまでに done が増えた', 'decided', { conditions: { done: r7Done, total: 2 }, line: 6 }),
+    ],
+    closed: [
+      { id: 'C1005', mark: 'x', date: '2026-11-28', line: 20 },
+      { id: 'C1006', mark: '-', date: '2026-11-27', line: 21 },
+    ],
+  })
+  const tagsOf = (id) => evaluate(`(() => {
+    const c = [...document.querySelectorAll('#items .item')].find((x) => x.querySelector('.id').textContent === ${JSON.stringify(id)})
+    return c ? [...c.querySelectorAll('.tag')].map((t) => t.textContent) : null
+  })()`)
+  await sendIndex(reflCwd, reflSource, reflIndex(0))
+  await sleep(1500)
+  const reflTags = { C1001: await tagsOf('C1001'), C1002: await tagsOf('C1002'), C1004: await tagsOf('C1004') }
+  const reflRows = await evaluate("[...document.querySelectorAll('#items .closedrow')].map((r) => r.textContent)")
+  verify('Item card: reflected in place of requested when the index\'s done is greater than the request\'s meta.item.done, with no reply (C22)',
+    reflTags.C1001.includes('reflected') && !reflTags.C1001.includes('requested') && !reflTags.C1001.includes('reported'), reflTags.C1001)
+  verify('Item card: done unchanged, or no done in the request, shows requested as before (C22)',
+    reflTags.C1002.includes('requested') && !reflTags.C1002.includes('reflected') && reflTags.C1004.includes('requested') && !reflTags.C1004.includes('reflected'), { C1002: reflTags.C1002, C1004: reflTags.C1004 })
+  verify('Closed row: closed x with a request on the item shows reflected with its seq; closed - without one is unchanged (C22)',
+    reflRows.includes(`C1005 done 2026-11-28 reflected #${reflR5}`) && reflRows.includes('C1006 rejected 2026-11-27'), reflRows)
+  await clickCard('C1001')
+  await sleep(300)
+  const reflModal = await evaluate("$('itemReq').textContent")
+  await evaluate("$('itemClose').click()")
+  verify('Item modal: the request line says Reflected with the request number (C22)', reflModal === `Reflected: request #${reflR1}, the index shows more done than when it was sent`, reflModal)
+
+  // Send time (C22): the draft is made while the index says done 0 for C1007; the index says 1 when the page sends it. The request carries 1
+  await evaluate("$('body').value = ''")
+  await evaluate(`(() => {
+    const ix = currentIndex({ project: ${JSON.stringify(reflCwd)}, source: ${JSON.stringify(reflSource)} })
+    draftFromItem(ix, ix.items.find((x) => x.id === 'C1007'))
+    chooseTo('mailbox:refl.deployer')
+    return true
+  })()`)
+  await sendIndex(reflCwd, reflSource, reflIndex(1))
+  await sleep(1500)
+  await evaluate("$('form').requestSubmit()")
+  await sleep(800)
+  const sentByPage = (await api('GET', '/messages?after=0&limit=1000')).messages.at(-1)
+  await sleep(500)
+  const r7Tags = await tagsOf('C1007')
+  verify('A request built from an item card carries the index\'s done count at send time as meta.item.done (C22)',
+    sentByPage.body.startsWith('GOAL: C1007') && sentByPage.meta && sentByPage.meta.item && sentByPage.meta.item.done === 1, sentByPage)
+  verify('The request sent at the current count is not reflected: the card shows requested (C22)',
+    Array.isArray(r7Tags) && r7Tags.includes('requested') && !r7Tags.includes('reflected'), r7Tags)
+
   // 組み込みコマンドで始まる本文は、実行されないと知らせる。似た名前や // の逃がしには出さない (C13)
   const hintOf = (text) => evaluate(`(() => { $('body').value = ${JSON.stringify(text)}; updateHint(); return $('hint').textContent })()`)
   const builtinHint = await hintOf('/clear')

@@ -24,7 +24,6 @@ Open items are written as `### C<n>. Title` sections under "Items" at the end (d
 
 In the order they will be taken up. Only items without a status line and blocked items are listed (titles come from the index). Reordering is a human's decision.
 
-- [ ] C22
 - [ ] C136
 - [ ] C123
 
@@ -709,6 +708,12 @@ In the order they will be taken up. Only items without a status line and blocked
   - Changed: design.md §5, §6.1b, §6.1al, §6.3 (B1, B3), §7; docs/proofs.md D17; CLAUDE.md map; `tools/probe/v2/` (its own `package.json`) and `tools/probe/README.md`. Commit `9de0b01`. C197 held until a release delivers.
   - Checked: `npm test` 883 pass, 0 fail (3 of 4 runs; one run failed one assertion, not identified, the change being docs and a probe only); `docs:check` 0 errors.
   - Not checked: the escape, `meta` and question cases on `2026-07-28` (nothing delivered to look at); no reviewer read it.
+- [x] C22 Deriving "reflected" for requests on an item from changes in the index (2026-11-29, closed on the user's word; no reviewer connected)
+  - Found/decided: decided 2026-11-29 in the planning session; the index already carried `conditions.done` and `closed`, only the done count at send time was missing.
+  - Changed: `src/shared/card-state.js` (`itemRequestOf`, `reflectedOf`, `projectKeyOf`), `src/shared/card-state.test.ts`, `public/index.html` (`meta.item.done` at send time via `withDoneAtSend`; reflected on the item card, closed rows and the item dialog; `projectKey` delegates to `projectKeyOf` with a fallback copy), `tools/dev/ui-check.mjs` (scenes C1001-C1007), protocol.md §2 (`meta.item.done`), design.md §3.15 / §3.16, docs/proofs.md R1. The project is matched by the normalized key (the same rule as normalizeProjectPath), a fix asked by the user before the close.
+  - Checked (leader): `npm run typecheck` clean; `npm test` 903 pass, 0 fail; `npm run ui:check` 256 ok, 0 NG; `npm run docs:check` 0 errors.
+  - Not checked: no review (no reviewer connected); no ui:check scene with differently spelled projects (unit tests only); no run against a live team Hub in a browser.
+  - User decision: (1) R1 lists the new tests (2026-11-29).
 - [x] C91 The human's open requests on the map (2026-11-29, closed on the user's word; no reviewer connected)
   - Found 2026-10-31 in a review of C78; decided 2026-11-29 in the planning session: C129's `awaitingReply.seqs` minus every Mailbox's `outgoing.to[].seqs` gives the human's requests, with no Hub change (an `outgoing` for the human was not taken). Worked in the planning session, without a team.
   - Changed: `public/index.html` (`humanRequestEdgesOf` in `teamModel()`, edges from `You`; a Message at hand not sent by the human is left out; `You` as the sender on the chip and in the pane), `tools/dev/ui-check.mjs` (scenes `c91.leader`), docs/usage.md (the map), design.md §3.2 (the map). Commits `8a8a53a`, `52817bc`.
@@ -1133,22 +1138,6 @@ design.md §9-5. Even after moving, the source of truth for Mailboxes, roles and
 Status: held(until Claude Code supports MCP Events)
 
 Add `io.modelcontextprotocol/events` (`events/stream`) to the shim (design.md §7).
-
-### C22. Deriving "reflected" for requests on an item from changes in the index
-
-After a request with `meta.item: C<n>` is sent, if in an index that arrived through `docs:index` that item's done-when checks increased, or its section disappeared and became `[x] C<n>` / `[-] C<n>`, show reflected on the card (design.md §3.16). Show facts in the repository before the reply (self-report).
-- Decided 2026-11-29 in the planning session. The material is already there: the index carries `conditions.done` per item and `closed` (`id`, `mark`) since C141, and a request built from a card carries `meta.item` with `promise` and `conditions` (protocol.md §2). What is missing is the done count at send time, so the UI adds it to `meta.item`; the Hub passes `meta.item` through without interpreting it, so no Hub change.
-- Only requests the human wrote count (as for requested / reported today). A request sent before this change has no `done` and keeps today's tag. Reflected is shown even without a reply: the repository is the source of truth, the reply is a delivery signal (§3.16).
-
-#### Done when
-- [ ] A request built from an item card carries the item's done count at send time as `meta.item.done` (a number), and protocol.md §2's `meta.item` describes it as optional (a request without it is read as before).
-- [ ] An item card shows `reflected` in place of `requested` / `reported` when the index's `conditions.done` for that item is greater than the latest request's `meta.item.done`; with `done` absent or not greater, the card shows what it shows today.
-- [ ] When the item has left the index's `items` and is in its `closed` (`x` or `-`), its closed row shows `reflected` with the seq of the latest request with that `meta.item.id` and project.
-- [ ] The derivation is a function in `src/shared/card-state.js` with unit tests in `card-state.test.ts` for: done increased, done unchanged, no `done` in meta, closed `x`, closed `-`, and a request from a Mailbox (not counted).
-- [ ] `npm run ui:check` has a scene for an item card showing `reflected` and one for a closed row showing it.
-- [ ] design.md §3.15 lists `reflected` among the item card's tags, §3.16's "Judging reflected" names the function, and docs/proofs.md has a row for `reflected` naming the tests and the scenes.
-- [ ] No Hub endpoint or field is added (`src/hub/` unchanged).
-- [ ] `npm run typecheck`, `npm test`, `npm run ui:check` and `npm run docs:check` pass.
 
 ### C23. Prompting the sorting of requests without an item
 Status: proposed

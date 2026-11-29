@@ -396,9 +396,12 @@ let addTally = () => NONE
 let staleEvent = () => false
 let eventDetailOf = () => ''
 let QUOTA_NEEDS_YOU = new Map()
+let itemRequestOf = () => null // the item card's facts (C22), set with the rest below
+let reflectedOf = () => ({ req: null, reflected: false })
+let projectKeyOf = projectKeyFallback // the project key (C22): card-state.js's rule once loaded; the fallback copy is kept for a failed load
 const cardStateReady = import('/shared/card-state.js').then((m) => {
   CS = m
-  ;({ EVENT_LABEL, WAITING, NONE, addTally, staleEvent, eventDetailOf, QUOTA_NEEDS_YOU } = m)
+  ;({ EVENT_LABEL, WAITING, NONE, addTally, staleEvent, eventDetailOf, QUOTA_NEEDS_YOU, itemRequestOf, reflectedOf, projectKeyOf } = m)
 }, (err) => {
   // Degraded, see above: the startup goes on. The line tells the person what to do
   console.error('The card state module could not be loaded', err)
@@ -1344,7 +1347,7 @@ $('form').onsubmit = async (e) => {
     // 添付は先に保存する。1 枚でも失敗したら送らず、本文と添付を残す
     const meta = sentFiles.length ? { files: await uploadAll(sentFiles) } : {}
     const sentItem = kind === 'request' ? draftItem : null
-    if (sentItem) meta.item = sentItem
+    if (sentItem) meta.item = withDoneAtSend(sentItem)
     setSendLabel('Sending…')
     const to = selectedTo()
     const msg = { kind, body: body.trim() ? expandBody(body) : '[image]', to }
@@ -1781,6 +1784,11 @@ let savedProject = readProject()
 function readProject() { try { return localStorage.getItem(PROJECT_KEY) || '' } catch { return '' } }
 function saveProject(v) { try { localStorage.setItem(PROJECT_KEY, v) } catch {} }
 function projectKey(p) {
+  return projectKeyOf(p)
+}
+// The rule of projectKeyOf in src/shared/card-state.js, kept here only for a page whose module did not load. card-state.test.ts reads
+// this function's body and checks that it gives the same keys as projectKeyOf (C22). Change both, or change the module and this copy.
+function projectKeyFallback(p) {
   const s = p.replace(/[\\/]+/g, '/').replace(/(.)\/$/, '$1')
   return /^[a-z]:/i.test(s) ? s.toLowerCase() : s
 }
@@ -2408,10 +2416,9 @@ function itemRequests() {
   const latest = new Map()
   for (const m of seen.values()) {
     if (m.replyTo) replied.add(m.replyTo)
-    // 項目のカードは人の request だけを数える。Mailbox (エージェント) の request と、無編集の転送 (meta を写し、from は転送した人) は除く
-    if (m.from.type !== 'user' || m.forwardedFrom) continue
-    const it = m.kind === 'request' && m.meta && m.meta.item
-    if (!it || typeof it.id !== 'string' || typeof it.project !== 'string') continue
+    // 項目のカードは人の request だけを数える (Mailbox の request と無編集の転送は除く。C77)。判断は card-state.js の itemRequestOf (C22)
+    const it = itemRequestOf(m)
+    if (!it) continue
     const k = itemKey(it.project, it.id)
     const prev = latest.get(k)
     if (!prev || m.seq > prev.seq) latest.set(k, m)
@@ -2497,7 +2504,14 @@ function renderItems() {
     }
     if (tiers.closed.length) {
       root.append(tierHead('Recently closed'))
-      for (const c of tiers.closed) root.append(el('div', 'closedrow', `${c.id} ${c.mark === 'x' ? 'done' : 'rejected'} ${c.date || '(no date)'}`))
+      // 閉じた行: 人の request が付いていれば reflected と、その request の番号 (C22)
+      for (const c of tiers.closed) {
+        const refl = reflectedOf(c, ix.project, seen.values())
+        const text = `${c.id} ${c.mark === 'x' ? 'done' : 'rejected'} ${c.date || '(no date)'}`
+        const row = el('div', 'closedrow', refl.reflected ? `${text} reflected #${refl.req.seq}` : text)
+        if (refl.reflected) row.title = `Reflected: the ledger closed ${c.id} after request #${refl.req.seq}`
+        root.append(row)
+      }
     }
   }
 }
@@ -2511,7 +2525,13 @@ function itemCard(ix, item, req, replied) {
   if (waits) line.append(el('span', 'tag', `waits ${waits[0]}`))
   else if (item.status !== 'decided') line.append(el('span', 'tag', ITEM_STATUS[item.status] || item.status))
   if (item.conditions) line.append(el('span', 'tag', `${item.conditions.done}/${item.conditions.total}`))
-  if (req) {
+  // reflected (C22) は requested / reported の代わりに出す。返信の有無によらない (リポジトリの索引が先)
+  const refl = reflectedOf(item, ix.project, seen.values())
+  if (refl.reflected) {
+    const tag = el('span', 'tag rep', 'reflected')
+    tag.title = `The index shows more done than when request #${refl.req.seq} was sent`
+    line.append(tag)
+  } else if (req) {
     const done = replied.has(req.id)
     const tag = el('span', `tag ${done ? 'rep' : 'req'}`, done ? 'reported' : 'requested')
     tag.title = `${done ? 'Replied to' : 'Awaiting a reply to'} request #${req.seq}`
@@ -2603,7 +2623,10 @@ function fillItemDialog(ix, item) {
   if (!texts.length) conds.append(el('div', 'cond', 'No completion conditions.'))
   texts.forEach((t, i) => conds.append(el('div', 'cond', `${checks ? (checks[i] ? '[x] ' : '[ ] ') : ''}${t}`)))
   const reqLine = $('itemReq')
-  if (req) {
+  const refl = reflectedOf(item, ix.project, seen.values())
+  if (refl.reflected) {
+    reqLine.textContent = `Reflected: request #${refl.req.seq}, the index shows more done than when it was sent`
+  } else if (req) {
     const done = replied.has(req.id)
     reqLine.textContent = `${done ? 'Reported' : 'Requested'}: request #${req.seq}${done ? ', replied' : ', awaiting a reply'}`
   } else {
@@ -2715,6 +2738,14 @@ initSideResize()
 let draftItem = null
 // The updatedAt of the index the draft came from. Kept apart from draftItem, which is sent in meta
 let draftIndexUpdatedAt = null
+// meta.item.done (C22): the item's done count as the index says it is at send time, not at draft time. reflected is judged from it later.
+// Left out when the index no longer has the item or gives no count (the request is then read as before)
+function withDoneAtSend(draft) {
+  const ix = currentIndex(draft)
+  const item = ix ? ix.items.find((x) => x.id === draft.id) : null
+  const done = item && item.conditions ? item.conditions.done : undefined
+  return Number.isInteger(done) && done >= 0 ? { ...draft, done } : draft
+}
 function draftFromItem(ix, item) {
   const body = $('body')
   if (body.value.trim() && !window.confirm(`Replace the message box with a request draft for ${item.id}?`)) return

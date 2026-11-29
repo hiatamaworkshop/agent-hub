@@ -408,3 +408,62 @@ function deriveState(mb, ctx, withUnread) {
   }
   return { key: 'idle', since: end ? end.ts : null }
 }
+
+/**
+ * The item a Message points at, when the human wrote it as a request (design.md §3.15, §3.16; C22). A request from a Mailbox
+ * (an agent's) and an unedited forward (it keeps the original's meta, and its `from` is the person who forwarded) do not count (C77).
+ * Returns the `meta.item` of the Message, or null.
+ * @param {any} m a Message
+ * @returns {{ id: string, project: string, done?: number } | null}
+ */
+export function itemRequestOf(m) {
+  if (!m || m.kind !== 'request' || !m.from || m.from.type !== 'user' || m.forwardedFrom) return null
+  const it = m.meta && m.meta.item
+  if (!it || typeof it.id !== 'string' || typeof it.project !== 'string') return null
+  return it
+}
+
+/**
+ * The key of a project path, the way the Hub and the page compare projects (C22). The same rule as normalizeProjectPath in
+ * src/shared/types.ts (the Hub's copy): runs of `\` or `/` become `/`, one trailing `/` is dropped, and a path that starts with a
+ * drive letter is lowercased. This file cannot import types.ts (the page loads it as a browser module), so the two are checked to agree
+ * by card-state.test.ts and by the page's fallback (public/index.html, projectKey).
+ * @param {string} p
+ * @returns {string}
+ */
+export function projectKeyOf(p) {
+  const s = String(p).replace(/[\\/]+/g, '/').replace(/(.)\/$/, '$1')
+  return /^[a-z]:/i.test(s) ? s.toLowerCase() : s
+}
+
+/** The marks of a closed line that the index keeps: `x` (done) and `-` (rejected). A closed entry with either is closed (C22). */
+export const CLOSED_MARKS = new Set(['x', '-'])
+
+/**
+ * Whether the repository shows a request of the human on this item as reflected (design.md §3.16; C22). The latest such request
+ * decides; the requests are the human's ones for this `meta.item.id` and `project` (itemRequestOf).
+ * - An open item (from the index's `items`) is reflected when its `conditions.done` is greater than the `done` its request carried
+ *   (`meta.item.done`, set by the page at send time). With no `done` on the request, or no count in the index, it is not reflected,
+ *   so the card keeps what it showed before (requested / reported).
+ * - A closed entry (`mark` `x` or `-`, from the index's `closed`) is reflected whenever such a request exists: the ledger has moved
+ *   the item to its closed line.
+ * The Hub does not read the working tree: the facts are the index that docs:index sent.
+ * @param {{ id: string, mark?: string, conditions?: { done: number, total: number } | null }} entry an open item, or a closed entry ({ id, mark })
+ * @param {string} project the project of the index
+ * @param {Iterable<any>} messages the Messages the caller holds, in any order
+ * @returns {{ req: any | null, reflected: boolean }} req is the latest such request's Message (null if none)
+ */
+export function reflectedOf(entry, project, messages) {
+  /** @type {any} */
+  let req = null
+  for (const m of messages) {
+    const it = itemRequestOf(m)
+    if (!it || it.id !== entry.id || projectKeyOf(it.project) !== projectKeyOf(project)) continue
+    if (!req || m.seq > req.seq) req = m
+  }
+  if (!req) return { req: null, reflected: false }
+  if (CLOSED_MARKS.has(/** @type {string} */ (entry.mark))) return { req, reflected: true }
+  const sent = req.meta.item.done
+  const now = entry.conditions ? entry.conditions.done : undefined
+  return { req, reflected: typeof sent === 'number' && typeof now === 'number' && now > sent }
+}

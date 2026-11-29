@@ -2,9 +2,11 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
   BACKGROUND_MAX_MINUTES, EVENT_LABEL, NONE, STALE_HANDED_HOURS, absentTargets, addTally, eventDetailOf, humanTurnOf,
-  lastSeenOf, needsOf, outgoingTargets, runningOf, sectionsOf, staleEvent, staleHandedHours, stateOf, summaryOf,
+  itemRequestOf, lastSeenOf, needsOf, outgoingTargets, projectKeyOf, reflectedOf, runningOf, sectionsOf, staleEvent, staleHandedHours, stateOf, summaryOf,
 } from './card-state.js'
 import type { CardContext } from './card-state.js'
+import { normalizeProjectPath } from './types.js'
+import { readFileSync } from 'node:fs'
 
 // The cases come from the scenes of tools/dev/ui-check.mjs. Each test names the scene (in English) and the card text it
 // expects. The derivation takes the clock as `now`, so the time boundaries are passed in directly.
@@ -629,5 +631,117 @@ describe('stateOf: an Antigravity session with Events ends Working at its turn e
   it('a reply sent during the turn (after the last turn end) reads Working until the turn\'s Stop arrives', () => {
     const m = agMb({ lastHanded: { ts: at(-1), seq: 8, open: false } })
     assert.deepEqual(stateOf(m, ctx({ lastEvent: turnEnd, lastTurnEnd: turnEnd })), { key: 'working', since: at(-1), guess: false, detail: '' })
+  })
+})
+
+// C22: "reflected" on an item card (design.md §3.16). A request the human wrote, with the item's done count at send time (meta.item.done)
+const PROJECT = 'c:/proj'
+// A Message as the page holds it: the human's request by default (from user:browser), with a meta.item when given
+function reqMsg(seq: number, item: Record<string, unknown> | null, over: Record<string, unknown> = {}) {
+  return { seq, kind: 'request', from: { type: 'user', id: 'browser' }, to: [{ type: 'mailbox', id: 'demo.deployer' }], body: `GOAL: ${seq}`, ...(item ? { meta: { item } } : {}), ...over }
+}
+const itemOfReq = (done?: number) => ({ id: 'C22', project: PROJECT, source: 'docs/roadmap.md', promise: null, ...(done === undefined ? {} : { done }) })
+
+describe('reflectedOf: an open item whose done count grew after the request (C22)', () => {
+  it('done increased: the index shows more done than the request carried, so it is reflected, with the request', () => {
+    const r = reqMsg(4, itemOfReq(1))
+    assert.deepEqual(reflectedOf({ id: 'C22', conditions: { done: 2, total: 3 } }, PROJECT, [r]), { req: r, reflected: true })
+  })
+
+  it('done unchanged: not reflected, and the request is still the latest (the card keeps requested / reported)', () => {
+    const r = reqMsg(4, itemOfReq(2))
+    assert.deepEqual(reflectedOf({ id: 'C22', conditions: { done: 2, total: 3 } }, PROJECT, [r]), { req: r, reflected: false })
+  })
+
+  it('no done in meta (a request from before this change): not reflected; no count in the index is not reflected either', () => {
+    const r = reqMsg(4, itemOfReq())
+    assert.deepEqual(reflectedOf({ id: 'C22', conditions: { done: 5, total: 6 } }, PROJECT, [r]), { req: r, reflected: false })
+    assert.deepEqual(reflectedOf({ id: 'C22', conditions: null }, PROJECT, [reqMsg(4, itemOfReq(0))]).reflected, false)
+  })
+
+  it('the latest request decides: an older request with less done does not reflect while the newer one is not behind', () => {
+    const older = reqMsg(4, itemOfReq(0))
+    const newer = reqMsg(9, itemOfReq(2))
+    assert.deepEqual(reflectedOf({ id: 'C22', conditions: { done: 2, total: 3 } }, PROJECT, [newer, older]), { req: newer, reflected: false })
+  })
+
+  it('requests of another item or project, and a request from a Mailbox, are not counted (a request from a Mailbox: not counted)', () => {
+    const mailbox = reqMsg(5, itemOfReq(0), { from: { type: 'mailbox', id: 'demo.leader' } })
+    const otherItem = reqMsg(6, { ...itemOfReq(0), id: 'C23' })
+    const otherProject = reqMsg(7, { ...itemOfReq(0), project: 'c:/other' })
+    assert.deepEqual(reflectedOf({ id: 'C22', conditions: { done: 3, total: 3 } }, PROJECT, [mailbox, otherItem, otherProject]), { req: null, reflected: false })
+  })
+
+  it('an unedited forward carries the original meta but is not counted (C77)', () => {
+    const fwd = reqMsg(8, itemOfReq(0), { forwardedFrom: 3, forwardedSender: 'demo.leader' })
+    assert.deepEqual(reflectedOf({ id: 'C22', conditions: { done: 3, total: 3 } }, PROJECT, [fwd]), { req: null, reflected: false })
+  })
+})
+
+describe('reflectedOf: a closed entry of the index (C22)', () => {
+  it('closed x: a request on the item shows reflected, with its seq, whatever the count', () => {
+    const r = reqMsg(11, itemOfReq(2))
+    assert.deepEqual(reflectedOf({ id: 'C22', mark: 'x' }, PROJECT, [r]), { req: r, reflected: true })
+  })
+
+  it('closed -: a rejected item with a request is reflected too', () => {
+    const r = reqMsg(12, itemOfReq(0))
+    assert.deepEqual(reflectedOf({ id: 'C22', mark: '-' }, PROJECT, [r]), { req: r, reflected: true })
+  })
+
+  it('closed with no request on it: nothing (the closed row stays as it was)', () => {
+    assert.deepEqual(reflectedOf({ id: 'C22', mark: 'x' }, PROJECT, [reqMsg(13, itemOfReq(0), { from: { type: 'mailbox', id: 'demo.leader' } })]), { req: null, reflected: false })
+    assert.deepEqual(reflectedOf({ id: 'C22', mark: 'x' }, PROJECT, []), { req: null, reflected: false })
+  })
+})
+
+describe('itemRequestOf: which Messages count toward an item (C22, C77)', () => {
+  it('a human request with meta.item counts; a notice, a reply and a Mailbox request do not', () => {
+    assert.deepEqual(itemRequestOf(reqMsg(1, itemOfReq(0))), itemOfReq(0))
+    assert.equal(itemRequestOf(reqMsg(2, itemOfReq(0), { kind: 'notice' })), null)
+    assert.equal(itemRequestOf(reqMsg(3, itemOfReq(0), { from: { type: 'mailbox', id: 'demo.leader' } })), null)
+    assert.equal(itemRequestOf(reqMsg(4, null)), null)
+  })
+})
+
+// C22: the project is matched by the normalized key, so a request and an index spelled differently still meet (the Hub stores the
+// index under the normalized key, but the request's project and the index's project string keep the sender's spelling)
+describe('reflectedOf: the project is compared by its normalized key (C22)', () => {
+  const WIN = 'C:\\Users\\kazuh\\Desktop\\Various\\programming\\DockerFiles\\agent-hub'
+  const LOWER = 'c:/users/kazuh/desktop/various/programming/dockerfiles/agent-hub'
+
+  it('open item: a request spelled C:\\… and an index spelled c:/… still give reflected when done increased', () => {
+    const r = reqMsg(4, { ...itemOfReq(1), project: WIN })
+    assert.deepEqual(reflectedOf({ id: 'C22', conditions: { done: 2, total: 3 } }, LOWER, [r]), { req: r, reflected: true })
+    assert.deepEqual(reflectedOf({ id: 'C22', conditions: { done: 2, total: 3 } }, WIN, [reqMsg(4, { ...itemOfReq(1), project: LOWER })]).reflected, true)
+  })
+
+  it('closed x: the same spelling difference still reads reflected with the request seq', () => {
+    const r = reqMsg(11, { ...itemOfReq(0), project: WIN })
+    assert.deepEqual(reflectedOf({ id: 'C22', mark: 'x' }, LOWER, [r]), { req: r, reflected: true })
+  })
+
+  it('a different project is still not counted, after normalizing', () => {
+    const r = reqMsg(11, { ...itemOfReq(0), project: 'C:/Users/kazuh/other' })
+    assert.deepEqual(reflectedOf({ id: 'C22', mark: 'x' }, LOWER, [r]), { req: null, reflected: false })
+  })
+})
+
+describe('projectKeyOf: the same keys as normalizeProjectPath (types.ts, the Hub) (C22)', () => {
+  const samples = [
+    'C:\\Users\\kazuh\\agent-hub', 'c:/users/kazuh/agent-hub', 'C:/Users/kazuh/agent-hub/', 'c:\\Users\\\\kazuh\\agent-hub\\',
+    'D:\\', 'd:', 'C:/a//b\\\\c/', '/home/u/proj/', '/home/u/proj', '/', '\\\\server\\share\\x', '//server/share/', 'relative\\path/x', '',
+    'Mixed/Case/Path', 'x:', '/a/b/', 'C:\\a/b\\c\\',
+  ]
+  it('agrees with normalizeProjectPath on every sample (upper and lower drive letters, mixed and trailing separators, POSIX, /)', () => {
+    for (const s of samples) assert.equal(projectKeyOf(s), normalizeProjectPath(s), `input ${JSON.stringify(s)}`)
+  })
+
+  it('the page\'s fallback copy (public/index.html, projectKeyFallback) gives the same keys as projectKeyOf', () => {
+    const html = readFileSync(new URL('../../public/index.html', import.meta.url), 'utf8')
+    const m = /function projectKeyFallback\(p\) \{\n([\s\S]*?)\n\}/.exec(html)
+    assert.ok(m, 'projectKeyFallback is in public/index.html')
+    const fallback = new Function('p', m[1]) as (p: string) => string
+    for (const s of samples) assert.equal(fallback(s), projectKeyOf(s), `input ${JSON.stringify(s)}`)
   })
 })
