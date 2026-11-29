@@ -1215,11 +1215,13 @@ To decide: where the seqs come from (`seqs` on the receiver's `awaitingReply` an
 Decided 2026-11-29 (the user's word, in the planning session): C129 has since added `awaitingReply.seqs` (capped at `AWAITING_SEQS_MAX`), so the UI derives the human's requests without a Hub change: a receiver's `awaitingReply.seqs` minus every Mailbox's `outgoing.to[].seqs` leaves the requests nobody's `outgoing` holds, which are the human's. An `outgoing` for the human on the Hub was not taken.
 
 #### Done when
-- [ ] On the map, each request the human sent that is still awaiting a reply is one chip at the Mailbox that owes it, drawn from `You` (seqs: the receiver's `awaitingReply.seqs` minus every Mailbox's `outgoing.to[].seqs`; no Hub change).
-- [ ] The chip opens, shows its Message in the pane, and can be forwarded by drag and by "Forward to…", like a Mailbox's request chip.
-- [ ] A `ui:check` scene: the human's request to a Stopped leader shows one chip at the leader; it disappears once the leader replies.
-- [ ] docs/usage.md "Seeing where requests wait (the map)" says the human's requests are chips too.
-- [ ] `npm test`, `npm run ui:check` and `npm run docs:check` pass.
+- [x] On the map, each request the human sent that is still awaiting a reply is one chip at the Mailbox that owes it, drawn from `You` (seqs: the receiver's `awaitingReply.seqs` minus every Mailbox's `outgoing.to[].seqs`; no Hub change).
+- [x] The chip opens, shows its Message in the pane, and can be forwarded by drag and by "Forward to…", like a Mailbox's request chip.
+- [x] A `ui:check` scene: the human's request to a Stopped leader shows one chip at the leader; it disappears once the leader replies.
+- [x] docs/usage.md "Seeing where requests wait (the map)" says the human's requests are chips too.
+- [x] `npm test`, `npm run ui:check` and `npm run docs:check` pass.
+
+Progress (2026-11-29, worked in the planning session, no team): `humanRequestEdgesOf` in `public/index.html` adds the edges to `teamModel()`; a Message at hand whose sender is not the human is left out. `ui:check` scenes `c91.leader` (five checks: the chip from You at a Stopped leader, no duplicate chip for a Mailbox's request, the pane, Forward to… and drag, gone after the reply with `Closed:` in the pane). The first and third fail on the old `index.html` (checked in a scratch worktree). `npm test` 888 pass, `ui:check` no NG, `docs:check` 0 warnings. design.md §3.2 (the map) updated. Not shown: the human's request still unread (`awaitingReply` counts only handed-over requests); usage.md says so. No review yet.
 
 ### C105. Switch between projects with running teams from the page header
 Status: held(after the user has run teams in two projects side by side)

@@ -1638,6 +1638,69 @@ try {
   const gonePane = await paneState()
   await clickIn('window.__mapFetch.mode = "ok"')
   verify('Hub にもうない Message は、欄に「no longer on the Hub」と出る (C92 の注記と同じ文言) (C95)', gonePane.count === 1 && gonePane.body.includes('This Message is no longer on the Hub.'), gonePane)
+  await clickIn(`(() => { const x = document.querySelector('#map .mappane .linkbtn'); if (x) x.click() })()`)
+  await sleep(500)
+
+  // C91: the human's request to a leader that ended its turn without replying (Stopped) is one chip at that leader, from You.
+  // It opens in the pane and forwards like a Mailbox's chip, and leaves the map once the leader replies
+  const c91Cwd = join(work, 'c91')
+  const c91 = await api('POST', '/mailboxes/c91.leader/attach', { client: 'claude-code', role: 'leader', cwd: c91Cwd, sessionId: 's-c91' })
+  const c91Req = await api('POST', '/messages', { kind: 'request', to: { type: 'mailbox', id: 'c91.leader' }, body: 'GOAL: 人からの依頼 (C91)' })
+  await api('POST', `/attachments/${c91.attachmentId}/ack`, { upTo: c91Req.seq })
+  await api('POST', '/events/claude-code', { cwd: c91Cwd, hook_event_name: 'Stop', session_id: 's-c91' }, { 'x-hub-mailbox': 'c91.leader' })
+  await sleep(1500)
+  await clickIn("if (document.getElementById('map').hidden) document.getElementById('mapToggle').click()")
+  await sleep(1500)
+  const C91_NODE = `JSON.stringify((() => {
+    const n = document.querySelector('.mapnode[data-name="c91.leader"]')
+    const chips = n ? [...n.querySelectorAll('.mapchip')].map((c) => ({ label: (c.querySelector('.mapchiplabel') || {}).textContent || '', from: (c.querySelector('.mapchipfrom') || {}).textContent || '', draggable: c.draggable, offered: [...c.querySelectorAll('select.mapfwd option')].map((o) => o.value).filter((v) => v !== '') })) : null
+    const others = [...document.querySelectorAll('.mapnode[data-name="map.deployer"] .mapchip .mapchipfrom')].map((x) => x.textContent)
+    return { state: n ? (n.querySelector('.state') || {}).textContent || '' : null, chips, others }
+  })())`
+  const h1 = parse(await clickIn(C91_NODE))
+  verify(
+    '人が Stopped の leader に出した request は、その leader のノードに 1 件のチップで出て、送り手は You。動かせて Forward to… がある (C91)',
+    h1.state === 'Stopped, no reply' && h1.chips && h1.chips.length === 1 && h1.chips[0].label === `#${c91Req.seq}` && h1.chips[0].from === 'from You' && h1.chips[0].draggable && h1.chips[0].offered.includes('map.leader'),
+    h1,
+  )
+  verify('Mailbox が出した request は人のチップとして重ねて出ない (map.deployer のチップは全部 from map.leader) (C91)', h1.others.length > 0 && h1.others.every((f) => f === 'from map.leader'), h1.others)
+  await clickIn(`${chipOf(c91Req.seq)}.click()`)
+  await sleep(800)
+  const h2 = await paneState()
+  verify('人の request のチップを押すと、欄に Message が出て、送り手は You、受け手は leader (C91)', h2.count === 1 && h2.open === 1 && h2.head.includes(`#${c91Req.seq}`) && h2.head.includes('from You') && h2.head.includes('to c91.leader') && h2.body.includes('GOAL: 人からの依頼 (C91)'), h2)
+  const c91Before = (await api('GET', '/messages?after=0&limit=1000')).messages.at(-1).seq
+  const h3 = parse(await clickIn(`JSON.stringify((() => {
+    const s = document.querySelector('.mapnode[data-name="c91.leader"] select.mapfwd')
+    s.value = 'map.leader'
+    s.dispatchEvent(new Event('change'))
+    return { to: document.getElementById('to').value, info: document.getElementById('replyInfo').textContent }
+  })())`))
+  await sleep(800)
+  const h4 = parse(await clickIn(`(() => {
+    const chip = ${chipOf(c91Req.seq)}
+    chip.dispatchEvent(new DragEvent('dragstart', { bubbles: true, cancelable: true, dataTransfer: new DataTransfer() }))
+    const dt = new DataTransfer()
+    const n = document.querySelector('.mapnode[data-name="map.deployer"]')
+    n.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt }))
+    n.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }))
+    return JSON.stringify({ to: document.getElementById('to').value, info: document.getElementById('replyInfo').textContent })
+  })()`))
+  await sleep(800)
+  const c91After = (await api('GET', '/messages?after=0&limit=1000')).messages.at(-1).seq
+  verify(
+    '人の request のチップも Forward to… とドラッグで Forward の下書きになる (送らない) (C91)',
+    h3.to === 'mailbox:map.leader' && h3.info.startsWith(`Forwarding #${c91Req.seq} unchanged`) && h4.to === 'mailbox:map.deployer' && h4.info.startsWith(`Forwarding #${c91Req.seq} unchanged`) && c91After === c91Before,
+    { h3, h4, c91Before, c91After },
+  )
+  await clickIn('clearForward()')
+  await api('POST', '/messages', { kind: 'reply', replyTo: c91Req.id, body: 'CHANGED: 返した (C91)' }, { 'x-hub-attachment': c91.attachmentId })
+  await sleep(1500)
+  const h5 = parse(await clickIn(C91_NODE))
+  const h5Note = (await clickIn(`(document.querySelector('#map .mappanenote') || {}).textContent || ''`)).result.value
+  verify('leader が返すと、人の request のチップは地図から消え、開いていた欄は Closed: と言う (C91)', h5.chips && h5.chips.length === 0 && h5Note.startsWith('Closed:'), { h5, h5Note })
+  await clickIn(`(() => { const x = document.querySelector('#map .mappane .linkbtn'); if (x) x.click() })()`)
+  await api('DELETE', `/attachments/${c91.attachmentId}`)
+  await sleep(500)
 
   // 配色 (C93): 選んだ配色と OS の設定の組を確かめる。OS の設定は Emulation で変え、選んだ配色は localStorage に覚える
   const setOs = (dark) => cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: dark ? 'dark' : 'light' }] })

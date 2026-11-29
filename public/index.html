@@ -2005,9 +2005,32 @@ function teamModel() {
     if (mb.state && mb.state.key === 'stopped') human.stopped++
     if (mb.signal === 'working') human.working = true
   }
-  // 地図の辺: 開いた request (送り手 → 受け手の Mailbox か人) と、人の手を待つ Event (送り手 → 人)
-  return { mailboxes, human, edges: mailboxes.flatMap((mb) => mb.edges) }
+  // 地図の辺: 開いた request (送り手 → 受け手の Mailbox か人。人が出したものは人 → 受け手、C91) と、人の手を待つ Event (送り手 → 人)
+  return { mailboxes, human, edges: [...mailboxes.flatMap((mb) => mb.edges), ...humanRequestEdgesOf(mailboxList, bySeq)] }
 }
+// C91: the human's open requests, one edge per receiver that owes a reply. The Hub's outgoing counts only what a Mailbox sent,
+// so these are the seqs a receiver owes (awaitingReply.seqs, C129) that no Mailbox's outgoing.to[].seqs holds. No Hub change.
+// A Message already in the page whose sender is not the human (a Mailbox's request whose sender is gone) is left out.
+// awaitingReply counts only requests already handed over (seq ≤ cursor), so a request still unread is not here
+function humanRequestEdgesOf(list, bySeq) {
+  const sent = new Set()
+  for (const mb of list) {
+    const to = mb.backlog && mb.backlog.outgoing && Array.isArray(mb.backlog.outgoing.to) ? mb.backlog.outgoing.to : []
+    for (const a of to) for (const seq of Array.isArray(a.seqs) ? a.seqs : []) sent.add(seq)
+  }
+  const out = []
+  for (const mb of list) {
+    const ar = mb.backlog && mb.backlog.awaitingReply
+    for (const seq of ar && Array.isArray(ar.seqs) ? ar.seqs : []) {
+      if (sent.has(seq)) continue
+      const msg = bySeq.get(seq) || null
+      if (msg && msg.from && msg.from.type !== 'user') continue
+      out.push({ kind: 'request', from: HUMAN_KEY, to: mb.name, seq, item: msg && msg.meta && msg.meta.item && typeof msg.meta.item.id === 'string' ? msg.meta.item.id : null, ts: msg ? msg.ts : null, msg })
+    }
+  }
+  return out
+}
+const mapNameOf = (key) => (key === HUMAN_KEY ? 'You' : key) // 地図の辺の端の名 (人は You)
 // 開いた request の辺。request は outgoing.to[].seqs (Hub が数えたもの)、受け手は recipients (人宛ては HUMAN_KEY)。
 // item と時刻は Message から (手元にないものは null のまま。取り直しは地図が行う)。受け手のない宛先は辺にしない (Mailbox がない)
 function edgesOf(mb, bySeq) {
@@ -3002,7 +3025,7 @@ function mapChip(e) {
   c.dataset.key = key
   c.title = (e.kind === 'event' ? 'Waiting for a person in its terminal: not draggable. ' : 'Open request. Drag it onto a Mailbox, or use Forward to…. ') + (e.ts ? time(e.ts) : 'Not loaded in this page yet')
   const head = el('div', 'mapchiphead')
-  head.append(el('span', 'mapchiplabel', label), el('span', 'mapchipfrom', `from ${e.from}`))
+  head.append(el('span', 'mapchiplabel', label), el('span', 'mapchipfrom', `from ${mapNameOf(e.from)}`))
   if (e.kind === 'request' && !e.msg) head.append(el('span', 'mapchipnote', mapMissing.has(e.seq) ? 'not on the Hub' : mapFailed.has(e.seq) ? 'could not load' : 'loading…'))
   c.append(head)
   c.classList.toggle('open', open)
@@ -3072,8 +3095,8 @@ function mapPaneOf(model, nodes) {
   const fields = [
     ['seq', isEvent ? '—' : `#${info.seq}`],
     ['item', info.item || '—'],
-    ['from', info.from],
-    ['to', info.to === HUMAN_KEY ? 'You' : info.to],
+    ['from', mapNameOf(info.from)],
+    ['to', mapNameOf(info.to)],
   ]
   for (const [k, v] of fields) head.append(el('span', 'mappanefield', `${k} ${v}`))
   if (!cur) {
