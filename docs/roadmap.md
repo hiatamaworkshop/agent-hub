@@ -24,6 +24,8 @@ Open items are written as `### C<n>. Title` sections under "Items" at the end (d
 
 In the order they will be taken up. Only items without a status line and blocked items are listed (titles come from the index). Reordering is a human's decision.
 
+- [ ] C91
+
 (Items with a status line are listed under "Items".)
 
 ## P0: One round trip in one session (done 2026-10-16)
@@ -1207,10 +1209,17 @@ Raised 2026-10-30 as the second step of C76. A separate, non-LLM program and ord
 Open: the opt-in setting that allows sending without a human's Send, and the boundary it needs in design.md §2; how "no activity" is judged without vendor hooks (last Message sent, last `inbox` call, attachment heartbeat); how it is run (`npm run watcher`, a second compose service). Decide after using C76's button for a while.
 
 ### C91. The human's open requests on the map
-Status: proposed
 
 Found 2026-10-31 in a review of C78. The map's chips come from `backlog.outgoing.to[].seqs`, and `outgoing` counts only what a Mailbox sent (`from.type === 'mailbox'` in `src/hub/store.ts`). A request from the human is not in anyone's `outgoing`, so the most common stop, the human's request to a `leader` that is Stopped, has no chip: the leader's card state shows it, but it cannot be expanded or forwarded from the map. The receiver's `backlog.awaitingReply` and `unread` have only a count and the oldest seq, which is not enough for one chip per request (the reason C78 added `seqs`).
 To decide: where the seqs come from (`seqs` on the receiver's `awaitingReply` and `unread`, or an `outgoing` for the human across its user ids `browser` / `cli`), and how the chip is drawn (an edge from the human node, which runs along the role order, unlike a Mailbox's request to the human).
+Decided 2026-11-29 (the user's word, in the planning session): C129 has since added `awaitingReply.seqs` (capped at `AWAITING_SEQS_MAX`), so the UI derives the human's requests without a Hub change: a receiver's `awaitingReply.seqs` minus every Mailbox's `outgoing.to[].seqs` leaves the requests nobody's `outgoing` holds, which are the human's. An `outgoing` for the human on the Hub was not taken.
+
+#### Done when
+- [ ] On the map, each request the human sent that is still awaiting a reply is one chip at the Mailbox that owes it, drawn from `You` (seqs: the receiver's `awaitingReply.seqs` minus every Mailbox's `outgoing.to[].seqs`; no Hub change).
+- [ ] The chip opens, shows its Message in the pane, and can be forwarded by drag and by "Forward to…", like a Mailbox's request chip.
+- [ ] A `ui:check` scene: the human's request to a Stopped leader shows one chip at the leader; it disappears once the leader replies.
+- [ ] docs/usage.md "Seeing where requests wait (the map)" says the human's requests are chips too.
+- [ ] `npm test`, `npm run ui:check` and `npm run docs:check` pass.
 
 ### C105. Switch between projects with running teams from the page header
 Status: held(after the user has run teams in two projects side by side)
