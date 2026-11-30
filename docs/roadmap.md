@@ -24,6 +24,7 @@ Open items are written as `### C<n>. Title` sections under "Items" at the end (d
 
 In the order they will be taken up. Only items without a status line and blocked items are listed (titles come from the index). Reordering is a human's decision.
 
+- [ ] C23
 
 (Items with a status line are listed under "Items".)
 
@@ -1150,9 +1151,17 @@ Status: held(until Claude Code supports MCP Events)
 Add `io.modelcontextprotocol/events` (`events/stream`) to the shim (design.md §7).
 
 ### C23. Prompting the sorting of requests without an item
-Status: proposed
 
-When a request without `meta.item` gets a reply, have the human choose "gather into an item / discard" (design.md §3.16). Where to show it, and how to keep the choice without the Hub holding it as knowledge, is open question 2 of §3.16.
+When a request without `meta.item` gets a reply, have the human choose "gather into an item / discard" (design.md §3.16).
+Decided 2026-11-30 (open question 2 of §3.16, where the reasons are): the prompt is a `To sort` list below the Items pane, not a human's move (it does not stop anything if left alone, so it stays out of Needs you, the tab title and the favicon). The choice is kept in the page's `localStorage`, like the other display settings; the Hub gets no new endpoint, field or `meta` key. Gathering itself happens in the planning session (who files items, top of this file); the page only hands over the text. An entry the Hub has deleted by retention leaves the list with it.
+
+#### Done when
+- [ ] `src/shared/card-state.js` has a function that, from the Messages the page holds, returns the requests to sort: `kind: request` written by the human (`from.type: user`), with no `meta.item`, not an unedited forward (`forwardedFrom`), with at least one `kind: reply` whose `replyTo` is that request. Unit tests cover each exclusion (with `meta.item`, forwarded, from a Mailbox, no reply yet) and one included request.
+- [ ] Below the Items pane, a `To sort N` heading lists those requests for the selected project (the project of the Mailbox that replied); with none it is hidden. Each entry shows the request's first line and the replying Mailbox, jumps to the reply when pressed (`jumpTo`), and has two buttons: `Copy for an item` (copies the request and reply bodies as they are, unedited, then marks the entry sorted) and `Discard` (marks it sorted).
+- [ ] Sorted request ids are kept in `localStorage`; ids no longer among the loaded Messages are dropped from it on load. Sorting sends nothing to the Hub (no Message, no new API call).
+- [ ] The list does not change Needs you, the `You` badge, the tab title or the favicon (`humanTurnOf` and `tabWaitingOf` unchanged).
+- [ ] A `ui:check` scene: a human request without an item and its reply give one `To sort` entry; a human request with `meta.item` and its reply give none; after `Discard` the entry is gone and stays gone after a reload.
+- [ ] usage.md describes the list. `npm test`, `npm run ui:check` and `npm run docs:check` pass.
 
 ### C35. Relaying requests from projects with their own ledger
 Status: held(until running it shows what is needed)
