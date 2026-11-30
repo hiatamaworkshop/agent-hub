@@ -61,4 +61,6 @@ if (!r.sent) {
   process.exit(1)
 }
 for (const w of r.warnings) console.warn(w)
+// The findings cut to fit the Hub's 1 MB limit (C123 review). The counts in the index are still the real ones
+if (r.left > 0) console.warn(`${r.left} check findings were not sent: the index would be over the Hub's 1 MB limit. The counts are the real ones.`)
 console.log(`${r.items} items from ${r.source} → ${hubUrl} (project: ${project}${r.warnings.length ? `, ${r.warnings.length} rule errors` : ''})`)

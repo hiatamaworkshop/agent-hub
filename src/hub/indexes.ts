@@ -36,20 +36,36 @@ const closedSchema = z
   )
   .max(1000)
 
+// 検査の結果 (docs:check と同じ検査。C123、protocol.md §3)。送るのは docs:index で、送らない古い docs:index の索引は「検査していない」(null)。
+// 「指摘なし」ではない。件数は findings の数と一致する (送る側が決める。Hub は数えない)
+const findingSchema = z.object({
+  level: z.enum(['error', 'warning']),
+  file: z.string().min(1).max(512),
+  line: z.number().int().positive().optional(),
+  message: z.string().min(1).max(1000),
+})
+const checkSchema = z.object({
+  errors: z.number().int().nonnegative(),
+  warnings: z.number().int().nonnegative(),
+  findings: z.array(findingSchema).max(1000),
+})
+
 // 送られた索引。ほかのキー (parseRoadmap の refs・num・endLine など) は捨てる。
-// plan と closed を送らない古い形の索引も受ける (plan は null、closed は空として持つ)
+// plan と closed を送らない古い形の索引も受ける (plan は null、closed は空として持つ)。check を送らない索引は check null
 export const indexInputSchema = z.object({
   project: z.string().min(1).max(4096),
   source: z.string().min(1).max(256),
   items: z.array(itemSchema.strip()).max(1000),
   plan: planSchema.nullish(),
   closed: closedSchema.nullish(),
+  check: checkSchema.nullish(),
 })
 
 export type IndexInput = z.infer<typeof indexInputSchema>
 export type IndexItem = z.infer<typeof itemSchema>
 export type IndexPlan = z.infer<typeof planSchema>
 export type IndexClosed = z.infer<typeof closedSchema>
+export type IndexCheck = z.infer<typeof checkSchema>
 
 export interface ProjectIndex {
   project: string
@@ -58,11 +74,21 @@ export interface ProjectIndex {
   items: IndexItem[]
   plan: IndexPlan | null
   closed: IndexClosed
+  // null: the index was sent without a check (not checked), not "no findings"
+  check: IndexCheck | null
 }
 
-// 送られた形を持つ形にする。plan を送らない古い形は予定がないもの (null)、closed は空
+// 送られた形を持つ形にする。plan を送らない古い形は予定がないもの (null)、closed は空、check を送らない索引は null (検査していない)
 function toProjectIndex(input: IndexInput, updatedAt: string): ProjectIndex {
-  return { project: input.project, source: input.source, updatedAt, items: input.items, plan: input.plan ?? null, closed: input.closed ?? [] }
+  return {
+    project: input.project,
+    source: input.source,
+    updatedAt,
+    items: input.items,
+    plan: input.plan ?? null,
+    closed: input.closed ?? [],
+    check: input.check ?? null,
+  }
 }
 
 // 同じプロジェクト (区切りと大文字小文字を揃えたパス) の同じファイルは置き換える

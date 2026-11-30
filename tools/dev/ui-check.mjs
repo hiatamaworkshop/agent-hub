@@ -990,6 +990,51 @@ try {
   verify('The request sent at the current count is not reflected: the card shows requested (C22)',
     Array.isArray(r7Tags) && r7Tags.includes('requested') && !r7Tags.includes('reflected'), r7Tags)
 
+  // The roadmap checks on the index (C123): the count, and the findings as text when opened. An index sent without `check` is "not checked";
+  // a clean check (0 and 0) shows nothing. Three indexes, one per case (the folder name is the header's text)
+  // The header shows the folder's name (not its path), so the scenes find it by the name
+  const ckFolders = { findings: 'ck-findings', none: 'ck-none', clean: 'ck-clean' }
+  await sendIndex(join(work, ckFolders.findings), 'docs/ck.md', {
+    items: [],
+    check: {
+      errors: 1,
+      warnings: 1,
+      findings: [
+        { level: 'error', file: 'docs/ck.md', line: 3, message: 'C1 is defined twice (the first is at line 1)' },
+        { level: 'warning', file: 'docs/design.md', message: 'a <b>bold</b> warning, shown as text' },
+      ],
+    },
+  })
+  await sendIndex(join(work, ckFolders.none), 'docs/ck.md', { items: [] })
+  await sendIndex(join(work, ckFolders.clean), 'docs/ck.md', { items: [], check: { errors: 0, warnings: 0, findings: [] } })
+  await sleep(1500)
+  // The node after the index's header: the checks box, the "not checked" line, or nothing (a tier, an item, the next header, or none)
+  const ckNext = (folder) => evaluate(`(() => {
+    const h = [...document.querySelectorAll('#items .itemhead')].find((x) => x.textContent.includes(${JSON.stringify(folder)}))
+    const n = h ? h.nextElementSibling : null
+    return { found: !!h, cls: n ? n.className : null, text: n ? n.textContent : null, toggle: n && n.querySelector('button') ? n.querySelector('button').textContent : null, listHidden: n && n.querySelector('.findings') ? n.querySelector('.findings').hidden : null }
+  })()`)
+  const ckFindings = await ckNext(ckFolders.findings)
+  const ckNone = await ckNext(ckFolders.none)
+  const ckClean = await ckNext(ckFolders.clean)
+  verify('Items: an index with findings shows the count (1 error, 1 warning) and its list is closed until opened (C123)',
+    !!ckFindings && ckFindings.cls === 'checks' && ckFindings.toggle === '1 error, 1 warning' && ckFindings.listHidden === true, ckFindings)
+  const opened = await evaluate(`(() => {
+    const h = [...document.querySelectorAll('#items .itemhead')].find((x) => x.textContent.includes(${JSON.stringify(ckFolders.findings)}))
+    const box = h.nextElementSibling
+    box.querySelector('button').click()
+    const list = box.querySelector('.findings')
+    return { hidden: list.hidden, texts: [...list.querySelectorAll('.finding')].map((x) => x.textContent), html: list.querySelector('b') !== null, errorClass: list.querySelector('.finding.error') !== null }
+  })()`)
+  verify('Items: opening the count lists each finding as text, with its file, line and message; no HTML is made of the message (C123)',
+    opened.hidden === false && opened.html === false && opened.errorClass === true &&
+      JSON.stringify(opened.texts) === JSON.stringify(['docs/ck.md:3: error: C1 is defined twice (the first is at line 1)', 'docs/design.md: warning: a <b>bold</b> warning, shown as text']),
+    opened)
+  verify('Items: an index sent without check reads "not checked", not "no findings" (C123)',
+    ckNone.found && ckNone.cls === 'checkline' && ckNone.text === 'not checked', ckNone)
+  verify('Items: a clean check (0 and 0) shows nothing under its header (C123)',
+    ckClean.found && ckClean.cls !== 'checks' && ckClean.cls !== 'checkline', ckClean)
+
   // 組み込みコマンドで始まる本文は、実行されないと知らせる。似た名前や // の逃がしには出さない (C13)
   const hintOf = (text) => evaluate(`(() => { $('body').value = ${JSON.stringify(text)}; updateHint(); return $('hint').textContent })()`)
   const builtinHint = await hintOf('/clear')
@@ -1247,7 +1292,9 @@ try {
 
   // カードの信号 (C71): 信号が変わったときだけ 1.5 秒光る。最初の描画と変わらない描き直しでは光らない。作業中は枠が脈打ち、人の番は脈打たない。
   // 光りは描き直しの前に仕掛けた記録 (30ms ごとに .st-flash を見る) で読む。1.5 秒は場面の読みより短いため
-  const SIG_RECORDER = "window.__flashed = []; setInterval(() => { for (const b of document.querySelectorAll('#mailboxes .mb.st-flash')) { const k = b.querySelector('.name').textContent + ' ' + [...b.classList].find((c) => c.startsWith('flash-')); if (!window.__flashed.includes(k)) window.__flashed.push(k) } }, 30)"
+  // The log with times (window.__flashLog: [ms, 'state' | 'flash', name, text]) is kept apart from __flashed, which the scene clears. It only
+  // explains a failure: the card's state text when it changes, and each flash seen
+  const SIG_RECORDER = "window.__flashed = []; window.__flashLog = []; window.__stateSeen = new Map(); setInterval(() => { for (const b of document.querySelectorAll('#mailboxes .mb')) { const name = b.querySelector('.name').textContent; const st = b.querySelector('.state') ? b.querySelector('.state').textContent : ''; if (window.__stateSeen.get(name) !== st) { window.__stateSeen.set(name, st); window.__flashLog.push([Date.now(), 'state', name, st]) } } for (const b of document.querySelectorAll('#mailboxes .mb.st-flash')) { const name = b.querySelector('.name').textContent; const k = name + ' ' + [...b.classList].find((c) => c.startsWith('flash-')); window.__flashLog.push([Date.now(), 'flash', k]); if (!window.__flashed.includes(k)) window.__flashed.push(k) } }, 30)"
   // role を付けない: role:deployer 宛ての依頼 (上の場面) が未読として届いてしまうため
   const sig = await api('POST', '/mailboxes/demo.sig/attach', { client: 'claude-code', cwd, sessionId: 's-sig' })
   await turnEnd('demo.sig', 's-sig')
@@ -1306,17 +1353,23 @@ try {
 
   // 動きを減らす設定: 作業中は脈打たず、枠だけ残す。光りも出さない
   // 質問に答えて (Needs you を解く)、依頼を渡す。動きを減らす設定では、作業中の枠は脈打たず、色の枠のまま残る
+  const tPost = Date.now()
   await hook('demo.sig', { hook_event_name: 'PostToolUse', session_id: 's-sig', tool_name: 'AskUserQuestion', tool_use_id: 'tu-sig', tool_input: {}, tool_response: {} })
   await sleep(2500) // Idle に戻る際の光りを済ませてから、動きを減らす設定にする
+  // A flash still on screen when the record is cleared is recorded again at the next tick (the class is still there), so the clear waits
+  // until no card is flashing. The assertion below is unchanged (C71 review)
+  await until(async () => (await evaluate("document.querySelector('#mailboxes .mb.st-flash') === null")) === true, 'flashes before the reduce check ended', 60)
   await flashes()
+  const tClear = Date.now()
   await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] })
   await api('POST', '/messages', { kind: 'request', to: { type: 'mailbox', id: 'demo.sig' }, body: 'SIG-2: 動きを減らす設定で頼む' })
   await ackAll(sig.attachmentId)
   await sleep(2500)
   const still = await sigCard()
   const stillFlash = await flashes()
+  const stillLog = await evaluate(`window.__flashLog.filter((e) => e[0] >= ${tPost}).map((e) => [e[0] - ${tPost}, ...e.slice(1)])`)
   await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] })
-  verify('動きを減らす設定: 作業中は脈打たず枠だけ残り、光らない (C71)', still !== null && still.state.startsWith('Working') && still.anim === 'none' && still.shadow.includes('47, 95, 208') && stillFlash.length === 0, { still, stillFlash })
+  verify('動きを減らす設定: 作業中は脈打たず枠だけ残り、光らない (C71)', still !== null && still.state.startsWith('Working') && still.anim === 'none' && still.shadow.includes('47, 95, 208') && stillFlash.length === 0, { still, stillFlash, clearedAfterPostMs: tClear - tPost, logFromPostMs: stillLog })
 
   // 未読だけ (C71): エージェントの未読は信号ではない。接続中の Mailbox に通知だけが届いたとき、Working と書くが、枠も脈打ちも光りもない
   await api('POST', '/mailboxes/demo.unr/attach', { client: 'claude-code', cwd, sessionId: 's-unr' })

@@ -107,6 +107,12 @@
   .itemhead { font-size: 12px; font-weight: 600; color: var(--muted); margin: 8px 0 4px; overflow-wrap: anywhere; }
   .tier { font-size: 11px; color: var(--muted); margin: 6px 0 2px; }
   .noindex { font-size: 11px; color: var(--muted); margin: 6px 0 2px; overflow-wrap: anywhere; }
+  .checkline { font-size: 11px; color: var(--muted); margin: 0 0 4px; }
+  .checks { font-size: 11px; margin: 0 0 4px; }
+  .checks .findings { margin-top: 4px; }
+  .finding { font-family: var(--mono); font-size: 11px; overflow-wrap: anywhere; padding: 2px 0; }
+  .finding.error { color: var(--warn); }
+  .finding.warning { color: var(--amber); }
   .noindex code { display: block; font-family: var(--mono); color: var(--text, inherit); margin: 3px 0; user-select: all; }
   details.held > summary { cursor: pointer; list-style: none; }
   .closedrow { font-family: var(--mono); font-size: 11px; color: var(--muted); padding: 1px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -2464,6 +2470,30 @@ function currentIndex(ix) {
   return indexList.find((x) => x.project === ix.project && x.source === ix.source) || null
 }
 
+// The roadmap checks of an index (C123, docs:check's findings sent with the index). Nothing is shown for a clean check (0 and 0). An index
+// sent without `check` (an older docs:index, or no check) is "not checked", never "no findings". The findings are text (textContent), and
+// they open from the count
+function checkNodeOf(ix) {
+  if (!ix.check) return el('div', 'checkline', 'not checked')
+  const count = (v) => (Number.isInteger(v) && v >= 0 ? v : 0)
+  const errors = count(ix.check.errors)
+  const warnings = count(ix.check.warnings)
+  if (!errors && !warnings) return null
+  const box = el('div', 'checks')
+  const list = el('div', 'findings')
+  list.hidden = true
+  const toggle = el('button', 'linkbtn', `${errors} error${errors === 1 ? '' : 's'}, ${warnings} warning${warnings === 1 ? '' : 's'}`)
+  toggle.type = 'button'
+  toggle.title = 'Show the checks of docs:check on this ledger'
+  toggle.onclick = () => { list.hidden = !list.hidden }
+  for (const f of Array.isArray(ix.check.findings) ? ix.check.findings : []) {
+    const where = typeof f.line === 'number' ? `:${f.line}` : ''
+    list.append(el('div', `finding ${f.level === 'error' ? 'error' : 'warning'}`, `${f.file}${where}: ${f.level}: ${f.message}`))
+  }
+  box.append(toggle, list)
+  return box
+}
+
 function renderItems() {
   const root = $('items')
   root.textContent = ''
@@ -2485,6 +2515,8 @@ function renderItems() {
     rm.onclick = () => removeIndex(ix)
     h.append(' ', rm)
     root.append(h)
+    const check = checkNodeOf(ix)
+    if (check) root.append(check)
     const tiers = tiersOf(ix)
     const card = (item) => itemCard(ix, item, latest.get(itemKey(ix.project, item.id)), replied)
     if (tiers.plan.length) {

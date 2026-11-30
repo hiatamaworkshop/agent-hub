@@ -6,7 +6,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, before, test } from 'node:test'
 import { sendStartIndex } from '../team/team.js'
-import { caseOnlyRealName, sendLedgerIndex } from './send-index.js'
+import { MAX_INDEX_BYTES } from '../hub/indexes.js'
+import { ledgerFindings } from './findings.js'
+import { caseOnlyRealName, indexBody, sendLedgerIndex } from './send-index.js'
 
 const TOKEN = 'test-token-0123456789'
 const ROADMAP = ['### C1. 一つ目', '', '#### Done when', '- [ ] a', ''].join('\n')
@@ -171,6 +173,83 @@ test('a missing file: the reason is unchanged, and no name is given (C131)', asy
   const r = await sendLedgerIndex({ project: dir, source: 'docs/roadmap.md', hubUrl, token: TOKEN, realPath: CASE_ONLY })
   assert.equal(r.sent, false)
   assert.match(r.sent ? '' : r.reason, /^docs\/roadmap\.md does not exist in /)
+})
+
+// C123: docs:index sends the checks docs:check runs on the ledger, with the index. The same routine (findings.ts) makes both
+const DUPLICATE = ['### C1. 一つ目', '#### Done when', '- [ ] a', '### C1. 二つ目', '#### Done when', '- [ ] b', ''].join('\n')
+
+test('sends the check with the index: the same findings as the docs:check routine, and a ledger with errors is still sent (C123)', async () => {
+  puts.length = 0
+  nextStatus = 200
+  const dir = project('docs/items.md', DUPLICATE)
+  const r = await sendLedgerIndex({ project: dir, source: 'docs/items.md', hubUrl, token: TOKEN })
+  assert.equal(r.sent, true, 'a ledger with errors is still sent')
+  assert.equal(puts.length, 1)
+  const body = puts[0]!.body as { check: { errors: number; warnings: number; findings: { level: string; file: string; line?: number; message: string }[] } }
+  const expected = ledgerFindings(DUPLICATE, 'docs/items.md', null).roadmap
+  assert.ok(expected.some((f) => f.level === 'error' && /defined twice/.test(f.message)), 'the rule is one the checker reports')
+  assert.deepEqual(body.check.findings, expected, 'the findings are the checker\'s, not a second copy')
+  assert.equal(body.check.errors, expected.filter((f) => f.level === 'error').length)
+  assert.equal(body.check.warnings, expected.filter((f) => f.level === 'warning').length)
+  assert.equal(body.check.findings[0]!.file, 'docs/items.md', 'the file is the ledger as the index names it')
+})
+
+// A ledger the checker finds nothing in: the items come before a ## Plan that lists the decided item
+const CLEAN = ['## Items', '', '### C1. 一つ目', '#### Done when', '- [ ] a', '', '## Plan', '', '- [ ] C1', ''].join('\n')
+
+test('a clean ledger sends a check with no findings: 0 errors and 0 warnings (not "not checked")', async () => {
+  puts.length = 0
+  const dir = project('docs/items.md', CLEAN)
+  const r = await sendLedgerIndex({ project: dir, source: 'docs/items.md', hubUrl, token: TOKEN })
+  assert.equal(r.sent, true)
+  const body = puts[0]!.body as { check: unknown }
+  assert.deepEqual(body.check, { errors: 0, warnings: 0, findings: [] })
+})
+
+// C123 review: the body sent never exceeds the Hub's limit because of the check (the counts stay the real ones)
+const BASE = { project: '/w/big', source: 'docs/roadmap.md', items: [], plan: null, closed: [] }
+
+test('1000 findings of 1000 ASCII characters: the body is cut under the Hub\'s limit, and the counts stay the real ones (C123)', () => {
+  const findings = Array.from({ length: 1000 }, (_, i) => ({ level: 'error', file: 'docs/roadmap.md', line: i + 1, message: 'x'.repeat(1000) }))
+  // the case is real: uncut, the body is over the limit
+  assert.ok(Buffer.byteLength(JSON.stringify({ ...BASE, check: { errors: 1000, warnings: 0, findings } })) > MAX_INDEX_BYTES)
+  const r = indexBody(BASE, { errors: 1000, warnings: 0, findings })
+  assert.ok(Buffer.byteLength(r.text) <= MAX_INDEX_BYTES, 'the body the Hub takes')
+  const body = JSON.parse(r.text) as { check: { errors: number; warnings: number; findings: unknown[] } }
+  assert.equal(body.check.errors, 1000, 'the count is the real one, not the number of findings sent')
+  assert.equal(body.check.warnings, 0)
+  assert.equal(body.check.findings.length, 1000 - r.left)
+  assert.ok(r.left > 0 && body.check.findings.length > 0, 'some are cut, and some are kept')
+})
+
+test('500 findings of long multi-byte (Japanese) messages: under the Hub\'s limit by bytes, and the counts stay the real ones (C123)', () => {
+  const findings = Array.from({ length: 500 }, (_, i) => ({ level: 'warning', file: 'docs/design.md', line: i + 1, message: 'あ'.repeat(1000) }))
+  assert.ok(Buffer.byteLength(JSON.stringify({ ...BASE, check: { errors: 0, warnings: 500, findings } })) > MAX_INDEX_BYTES, 'the case is real')
+  const r = indexBody(BASE, { errors: 0, warnings: 500, findings })
+  assert.ok(Buffer.byteLength(r.text) <= MAX_INDEX_BYTES)
+  const body = JSON.parse(r.text) as { check: { errors: number; warnings: number; findings: unknown[] } }
+  assert.equal(body.check.warnings, 500)
+  assert.equal(body.check.errors, 0)
+  assert.equal(body.check.findings.length, 500 - r.left)
+  assert.ok(r.left > 0)
+})
+
+test('a small check is sent whole: nothing is cut when the body fits (C123)', () => {
+  const findings = [{ level: 'error', file: 'docs/roadmap.md', line: 3, message: 'one' }]
+  const r = indexBody(BASE, { errors: 1, warnings: 0, findings })
+  assert.equal(r.left, 0)
+  assert.equal(r.text, JSON.stringify({ ...BASE, check: { errors: 1, warnings: 0, findings } }))
+})
+
+test('an index that is over the limit without findings is sent with none, as before, and the items are not cut (C123)', () => {
+  const big = { ...BASE, items: 'y'.repeat(MAX_INDEX_BYTES) }
+  const findings = [{ level: 'error', file: 'docs/roadmap.md', line: 1, message: 'a' }]
+  const r = indexBody(big, { errors: 1, warnings: 0, findings })
+  assert.equal(r.left, 1)
+  const body = JSON.parse(r.text) as { items: string; check: { errors: number; findings: unknown[] } }
+  assert.equal(body.items.length, MAX_INDEX_BYTES, 'the items are whole')
+  assert.equal(body.check.errors, 1)
+  assert.deepEqual(body.check.findings, [])
 })
 
 test('team start: the summary line passes the same reason on (C131)', async () => {

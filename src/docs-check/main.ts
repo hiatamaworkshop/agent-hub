@@ -5,11 +5,8 @@
 //   --index: 検査の代わりに項目の索引を JSON で出す
 import { readFileSync } from 'node:fs'
 import { relative, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
-import { checkRoadmap, parseRoadmap } from '../shared/roadmap.js'
-import { codeNames } from './code-names.js'
-import { hubRoutes } from './hub-routes.js'
-import { checkRepo } from './repo.js'
+import { parseRoadmap } from '../shared/roadmap.js'
+import { isOwnLedger, ledgerFindings, REPO_ROOT } from './findings.js'
 
 const args = process.argv.slice(2)
 const indexOnly = args.includes('--index')
@@ -17,20 +14,17 @@ const path = args.find((a) => !a.startsWith('--')) ?? 'docs/roadmap.md'
 const full = resolve(process.env.INIT_CWD ?? process.cwd(), path)
 const text = readFileSync(full, 'utf8')
 
-const repoRoot = fileURLToPath(new URL('../../', import.meta.url))
-const sameFile = (a: string, b: string) => (process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b)
-const ownLedger = sameFile(full, resolve(repoRoot, 'docs/roadmap.md'))
+const ownLedger = isOwnLedger(full)
 
 // process.exit は使わない。パイプへの書き込みが終わる前に止まり、出力の終わりが欠けうるため (exitCode を置いて自然に終わる)
 if (indexOnly) {
   process.stdout.write(JSON.stringify(parseRoadmap(text), null, 2) + '\n')
 } else {
-  const problems = checkRoadmap(text).map((p) => ({ ...p, file: path }))
-  if (ownLedger) {
-    // 表示はこのリポジトリからの相対パス。台帳と同じ書き方にそろえるため、呼んだフォルダから見た形にする
-    const base = process.env.INIT_CWD ?? process.cwd()
-    for (const p of checkRepo(repoRoot, hubRoutes(), codeNames())) problems.push({ ...p, file: relative(base, resolve(repoRoot, p.file)).replace(/\\/g, '/') })
-  }
+  // The same routine docs:index sends from (findings.ts, C123)
+  const { roadmap, repo } = ledgerFindings(text, path, ownLedger ? REPO_ROOT : null)
+  // 表示はこのリポジトリからの相対パス。台帳と同じ書き方にそろえるため、呼んだフォルダから見た形にする
+  const base = process.env.INIT_CWD ?? process.cwd()
+  const problems = [...roadmap, ...repo.map((p) => ({ ...p, file: relative(base, resolve(REPO_ROOT, p.file)).replace(/\\/g, '/') }))]
   for (const p of problems) console.log(`${p.file}:${p.line}: ${p.level}: ${p.message}`)
   const errors = problems.filter((p) => p.level === 'error').length
   const { items } = parseRoadmap(text)

@@ -138,3 +138,65 @@ describe('PUT /indexes と GET /indexes (design.md §3.15)', () => {
     assert.deepEqual(store.list().map((i) => [i.project, i.items.length]), [['/w/a', 0]])
   })
 })
+
+// C123: the result of docs:check rides on the index. An index sent without it (an older docs:index) is "not checked": check null
+describe('PUT /indexes と GET /indexes: check (C123)', () => {
+  const check = {
+    errors: 1,
+    warnings: 1,
+    findings: [
+      { level: 'error', file: 'docs/roadmap.md', line: 3, message: 'C1 is defined twice (the first is at line 1)' },
+      { level: 'warning', file: 'docs/design.md', message: '§2.2 is not on the document map' },
+    ],
+  }
+
+  it('keeps the check as sent and returns it from GET /indexes', async () => {
+    const { call } = setup()
+    const res = await call('PUT', '/indexes', { project: '/w/a', source: 'docs/roadmap.md', items: [], check })
+    assert.equal(res.status, 200)
+    const { indexes } = (await (await call('GET', '/indexes')).json()) as { indexes: { check: unknown }[] }
+    assert.deepEqual(indexes[0]!.check, check)
+  })
+
+  it('a ledger with errors is kept with its check: the errors are findings, the index is not refused', async () => {
+    const { call } = setup()
+    const withErrors = { errors: 2, warnings: 0, findings: [{ level: 'error', file: 'docs/roadmap.md', line: 1, message: 'a' }, { level: 'error', file: 'docs/roadmap.md', message: 'b' }] }
+    assert.equal((await call('PUT', '/indexes', { project: '/w/a', source: 'docs/roadmap.md', items: [], check: withErrors })).status, 200)
+    const { indexes } = (await (await call('GET', '/indexes')).json()) as { indexes: { check: unknown }[] }
+    assert.deepEqual(indexes[0]!.check, withErrors)
+  })
+
+  it('an index without check is kept and read as not checked: GET returns check null, not an empty check', async () => {
+    const { call } = setup()
+    assert.equal((await call('PUT', '/indexes', { project: '/w/a', source: 'docs/roadmap.md', items: [] })).status, 200)
+    const { indexes } = (await (await call('GET', '/indexes')).json()) as { indexes: { check: unknown }[] }
+    assert.equal(indexes.length, 1)
+    assert.equal(indexes[0]!.check, null)
+  })
+
+  it('a check sent as null (or the check of an index sent again without it) is also not checked', async () => {
+    const { call } = setup()
+    await call('PUT', '/indexes', { project: '/w/a', source: 'docs/roadmap.md', items: [], check })
+    assert.equal((await call('PUT', '/indexes', { project: '/w/a', source: 'docs/roadmap.md', items: [], check: null })).status, 200)
+    const { indexes } = (await (await call('GET', '/indexes')).json()) as { indexes: { check: unknown }[] }
+    assert.equal(indexes[0]!.check, null, 'sent again without a check: the old check does not stay')
+  })
+
+  it('a wrong check shape is a 400 and nothing is stored', async () => {
+    const bad: unknown[] = [
+      { errors: -1, warnings: 0, findings: [] },
+      { errors: 0, warnings: 0 },
+      { errors: 0, warnings: 0, findings: [{ level: 'info', file: 'a', message: 'x' }] },
+      { errors: 0, warnings: 0, findings: [{ level: 'warning', file: '', message: 'x' }] },
+      { errors: 0, warnings: 0, findings: [{ level: 'warning', file: 'a', message: '' }] },
+      { errors: 0, warnings: 0, findings: [{ level: 'warning', file: 'a', line: 0, message: 'x' }] },
+    ]
+    for (const c of bad) {
+      const { call } = setup()
+      const res = await call('PUT', '/indexes', { project: '/w/a', source: 'docs/roadmap.md', items: [], check: c })
+      assert.equal(res.status, 400, JSON.stringify(c))
+      const listed = (await (await call('GET', '/indexes')).json()) as { indexes: unknown[] }
+      assert.equal(listed.indexes.length, 0, 'a refused index is not kept')
+    }
+  })
+})

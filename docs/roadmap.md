@@ -24,7 +24,6 @@ Open items are written as `### C<n>. Title` sections under "Items" at the end (d
 
 In the order they will be taken up. Only items without a status line and blocked items are listed (titles come from the index). Reordering is a human's decision.
 
-- [ ] C123
 
 (Items with a status line are listed under "Items".)
 
@@ -707,6 +706,12 @@ In the order they will be taken up. Only items without a status line and blocked
   - Changed: design.md §5, §6.1b, §6.1al, §6.3 (B1, B3), §7; docs/proofs.md D17; CLAUDE.md map; `tools/probe/v2/` (its own `package.json`) and `tools/probe/README.md`. Commit `9de0b01`. C197 held until a release delivers.
   - Checked: `npm test` 883 pass, 0 fail (3 of 4 runs; one run failed one assertion, not identified, the change being docs and a probe only); `docs:check` 0 errors.
   - Not checked: the escape, `meta` and question cases on `2026-07-28` (nothing delivered to look at); no reviewer read it.
+- [x] C123 Send `docs:check` results to the Hub with the index (2026-11-30, reviewed; closed on the user's word)
+  - Found/decided: split from C9 on 2026-11-03; decided 2026-11-29 in the planning session, narrowed to the results (the CHANGED half moved to C198).
+  - Changed: `src/docs-check/findings.ts` (shared `ledgerFindings` / `checkOf`, used by docs:check and docs:index), `send-index.ts` (`check` sent with the index; `indexBody` cuts findings from the end to stay under the Hub's 1 MB limit less 4 KB, counts real), `push-index.ts`, `main.ts`, `src/hub/indexes.ts` (`check` validated, kept, returned; null = not checked), `public/index.html` (Items: counts, findings as text, "not checked"), `tools/dev/ui-check.mjs` (C123 scenes; the C71 reduce-motion scene waits until no card flashes before clearing its record), protocol.md §3, design.md §3.12, usage.md, conventions-log.md, tests.
+  - Checked: leader: `npm run typecheck` clean, `npm test` 915 pass / 0 fail before the review fixes, `npm run ui:check` 260 ok / 0 NG after the C71 scene fix, `npm run docs:check` 0 errors. User (planning session): `npm test` 919 pass / 0 fail after the review fixes. Deployer: `ui:check` 3 runs in a row, 0 NG, after the C71 fix.
+  - Review: reviewer #933 found two problems, both fixed (a body over 1 MB refused with 413, now cut by the byte cap; design.md §3.12 still said not built). Notes not acted on: the indexes.ts comment "counts equal the findings" does not hold when findings are cut; the opened list shows no note when findings were cut.
+  - Not checked: a live `docs:index` against a running Hub; the reviewer did not read the review fixes; the C71 flake (2 of 3 runs in the planning session) did not reproduce in 11 runs, so its trigger, and whether C123 causes it, is unknown. The scene now waits for flashes to end and logs timings on failure.
 - [x] C22 Deriving "reflected" for requests on an item from changes in the index (2026-11-29, closed on the user's word; no reviewer connected)
   - Found/decided: decided 2026-11-29 in the planning session; the index already carried `conditions.done` and `closed`, only the done count at send time was missing.
   - Changed: `src/shared/card-state.js` (`itemRequestOf`, `reflectedOf`, `projectKeyOf`), `src/shared/card-state.test.ts`, `public/index.html` (`meta.item.done` at send time via `withDoneAtSend`; reflected on the item card, closed rows and the item dialog; `projectKey` delegates to `projectKeyOf` with a fallback copy), `tools/dev/ui-check.mjs` (scenes C1001-C1007), protocol.md §2 (`meta.item.done`), design.md §3.15 / §3.16, docs/proofs.md R1. The project is matched by the normalized key (the same rule as normalizeProjectPath), a fix asked by the user before the close.
@@ -1224,21 +1229,6 @@ Open: the opt-in setting that allows sending without a human's Send, and the bou
 Status: held(after the user has run teams in two projects side by side)
 
 Raised 2026-11-01 by the user: projects where a team was started could show as tab-like buttons, so switching is one press (today it is the project selector above the sidebar). The user wants to run two teams first and decide then. design.md §3.2 chose a selector over tabs so waits in other projects are not missed (`N waiting in other projects`); buttons have to keep that.
-
-### C123. Send `docs:check` results to the Hub with the index
-
-Split from C9 on 2026-11-03 (design.md §3.12, layer 1). The Hub does not read the working tree (§3.8), so the checks run on the host, in the leader's checking steps or a Stop hook, and their results would be sent to the Hub as a notice or Event and shown in the UI.
-- Decided 2026-11-29 in the planning session, narrowed to the results. `docs:index` already runs the roadmap checks before sending (`src/docs-check/send-index.ts`) and prints the errors only in the terminal; it runs at a team's start and in the commit hook, so the results ride on the index, with no new hook. Older Hubs discard keys they do not know in `PUT /indexes` (protocol.md §3), so an older Hub keeps working.
-- The other half (a deployer's `CHANGED` listing `src/` but no `docs/`) moved to C198, since the shape of `CHANGED` waits for C11.
-
-#### Done when
-- [ ] `docs:index` sends the result of the same checks `npm run docs:check` runs on that ledger (errors and warnings; for this repository's own roadmap also the checks of its other documents) as `check: { errors, warnings, findings: [{ level, file, line?, message }] }` with the index, and still sends a ledger that has errors, as it does today.
-- [ ] protocol.md §3 describes `check` on `PUT /indexes` and `GET /indexes`; an index without `check` (an older `docs:index`) is kept and read as "not checked", not as "no findings".
-- [ ] The UI's Items pane shows the count of errors and warnings for that index, and lists the findings (as text, never as HTML) when opened; nothing is shown for a clean check, and "not checked" for an index without `check`.
-- [ ] Tests cover sending `check` (send-index), keeping and returning it (Hub), and an index without it; `npm run ui:check` has a scene with findings and one without `check`.
-- [ ] docs/conventions-log.md has a line for the index's new key, with how to read an index without it.
-- [ ] `npm run typecheck`, `npm test`, `npm run ui:check` and `npm run docs:check` pass.
-
 
 ### C154. Draft a run from the plan in the UI
 Status: held(after C153; decide once runs written by hand show what the draft needs)
