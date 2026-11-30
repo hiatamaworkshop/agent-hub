@@ -1035,6 +1035,36 @@ try {
   verify('Items: a clean check (0 and 0) shows nothing under its header (C123)',
     ckClean.found && ckClean.cls !== 'checks' && ckClean.cls !== 'checkline', ckClean)
 
+  // To sort (C23): a human request without an item, with a reply, is listed below the Items pane; one with meta.item is not. Discard takes it
+  // off, and it stays off after a reload (localStorage). Nothing is sent to the Hub by sorting
+  await evaluate("localStorage.removeItem('agent-hub.sorted')")
+  const srtCwd = join(work, 'srt')
+  const srtAtt = await api('POST', '/mailboxes/srt.deployer/attach', { client: 'claude-code', role: 'deployer', cwd: srtCwd, sessionId: 's-srt-dep' })
+  const idOf = async (body) => (await api('GET', '/messages?after=0&limit=1000')).messages.findLast((m) => m.body === body).id
+  await api('POST', '/messages', { kind: 'request', to: { type: 'mailbox', id: 'srt.deployer' }, body: 'SORT-1: a question without an item\nsecond line' })
+  await api('POST', '/messages', { kind: 'reply', replyTo: await idOf('SORT-1: a question without an item\nsecond line'), body: 'SORT-1: the answer' }, { 'x-hub-attachment': srtAtt.attachmentId })
+  await api('POST', '/messages', { kind: 'request', to: { type: 'mailbox', id: 'srt.deployer' }, body: 'SORT-2: an item request', meta: { item: { id: 'C1001', project: srtCwd, source: 'docs/x.md', promise: null } } })
+  await api('POST', '/messages', { kind: 'reply', replyTo: await idOf('SORT-2: an item request'), body: 'SORT-2: reply' }, { 'x-hub-attachment': srtAtt.attachmentId })
+  const projectBeforeSort = await evaluate('FILTER.project')
+  await evaluate(`chooseProject(projectKey(${JSON.stringify(srtCwd)}))`)
+  const srtKey = await evaluate(`projectKey(${JSON.stringify(srtCwd)})`)
+  await sleep(1500)
+  const srtRead = () => evaluate(`({ hidden: $('toSortBox').hidden, head: $('toSortHead').textContent, rows: [...document.querySelectorAll('#toSort .tosort-item')].map((r) => r.textContent), project: FILTER.project })`)
+  const srtBefore = await srtRead()
+  verify('To sort: a human request without an item and its reply give one entry; the one with meta.item gives none (C23)',
+    !srtBefore.hidden && srtBefore.head === 'To sort 1' && srtBefore.rows.length === 1 && srtBefore.rows[0].includes('SORT-1') && srtBefore.rows[0].includes('srt.deployer') && srtBefore.rows.every((r) => !r.includes('SORT-2')),
+    srtBefore)
+  await evaluate("[...document.querySelectorAll('#toSort .tosort-item')][0].querySelectorAll('button')[1].click()")
+  await sleep(400)
+  const srtDiscarded = await srtRead()
+  verify('To sort: Discard takes the entry off, and the heading is hidden when none is left (C23)', srtDiscarded.hidden === true && srtDiscarded.rows.length === 0, srtDiscarded)
+  await cdp('Page.navigate', { url: `${HUB}/?token=${TOKEN}` })
+  await sleep(2000)
+  const srtReloaded = await srtRead()
+  verify('To sort: the discarded entry stays gone after a reload (localStorage), with the same project selected (C23)',
+    srtReloaded.project === srtKey && srtReloaded.hidden === true && srtReloaded.rows.length === 0, { srtReloaded, srtKey })
+  await evaluate(`chooseProject(${JSON.stringify(projectBeforeSort)})`)
+
   // 組み込みコマンドで始まる本文は、実行されないと知らせる。似た名前や // の逃がしには出さない (C13)
   const hintOf = (text) => evaluate(`(() => { $('body').value = ${JSON.stringify(text)}; updateHint(); return $('hint').textContent })()`)
   const builtinHint = await hintOf('/clear')

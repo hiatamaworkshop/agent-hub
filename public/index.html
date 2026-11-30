@@ -108,6 +108,10 @@
   .tier { font-size: 11px; color: var(--muted); margin: 6px 0 2px; }
   .noindex { font-size: 11px; color: var(--muted); margin: 6px 0 2px; overflow-wrap: anywhere; }
   .checkline { font-size: 11px; color: var(--muted); margin: 0 0 4px; }
+  .tosort-item { border-top: 1px solid var(--line); padding: 6px 0; cursor: pointer; }
+  .tosort-title { font-size: 12px; overflow-wrap: anywhere; }
+  .tosort-who { font-size: 11px; color: var(--muted); }
+  .tosort-btns { display: flex; gap: 12px; margin-top: 2px; font-size: 11px; }
   .checks { font-size: 11px; margin: 0 0 4px; }
   .checks .findings { margin-top: 4px; }
   .finding { font-family: var(--mono); font-size: 11px; overflow-wrap: anywhere; padding: 2px 0; }
@@ -314,6 +318,8 @@
     <div id="mailboxes"><div class="meta">None yet</div></div>
     <h2 id="itemsHead" hidden title="Roadmap items sent by npm run docs:index. Click one to draft a request for it.">Items</h2>
     <div id="items"></div>
+    <!-- Requests without an item that have a reply, to sort (C23). Below the Items pane; nothing here counts toward Needs you -->
+    <div id="toSortBox" hidden><h2 id="toSortHead">To sort</h2><div id="toSort"></div></div>
   </aside>
   <div id="sideResize" class="sideResize" role="separator" aria-orientation="vertical" aria-label="Resize the sidebar" aria-valuemin="200" aria-valuemax="520" tabindex="0" title="Drag to resize the sidebar (the width is remembered in this browser)"></div>
   <section>
@@ -405,9 +411,10 @@ let QUOTA_NEEDS_YOU = new Map()
 let itemRequestOf = () => null // the item card's facts (C22), set with the rest below
 let reflectedOf = () => ({ req: null, reflected: false })
 let projectKeyOf = projectKeyFallback // the project key (C22): card-state.js's rule once loaded; the fallback copy is kept for a failed load
+let toSortOf = () => [] // the requests to sort (C23), set with the rest below
 const cardStateReady = import('/shared/card-state.js').then((m) => {
   CS = m
-  ;({ EVENT_LABEL, WAITING, NONE, addTally, staleEvent, eventDetailOf, QUOTA_NEEDS_YOU, itemRequestOf, reflectedOf, projectKeyOf } = m)
+  ;({ EVENT_LABEL, WAITING, NONE, addTally, staleEvent, eventDetailOf, QUOTA_NEEDS_YOU, itemRequestOf, reflectedOf, projectKeyOf, toSortOf } = m)
 }, (err) => {
   // Degraded, see above: the startup goes on. The line tells the person what to do
   console.error('The card state module could not be loaded', err)
@@ -2470,6 +2477,77 @@ function currentIndex(ix) {
   return indexList.find((x) => x.project === ix.project && x.source === ix.source) || null
 }
 
+// --- To sort (C23, design.md §3.16 open question 2) ---
+// Requests without an item that have a reply, listed below the Items pane for the selected project. Sorted ids are kept in localStorage,
+// like the other display settings. Sorting sends nothing to the Hub. Nothing here counts toward Needs you, the You badge, the tab title or the favicon
+const SORTED_KEY = 'agent-hub.sorted'
+function readSorted() {
+  try {
+    const v = JSON.parse(localStorage.getItem(SORTED_KEY))
+    return new Set(Array.isArray(v) ? v.filter((x) => typeof x === 'string') : [])
+  } catch { return new Set() }
+}
+let sortedIds = readSorted()
+function saveSorted() { try { localStorage.setItem(SORTED_KEY, JSON.stringify([...sortedIds])) } catch {} }
+// On load (after the history is read): ids of requests that are no longer among the loaded Messages are dropped
+function pruneSorted() {
+  const kept = new Set([...sortedIds].filter((id) => seen.has(id)))
+  if (kept.size !== sortedIds.size) { sortedIds = kept; saveSorted() }
+}
+// The project of the Mailbox that replied, as a key (null if that Mailbox has no project, or is not known)
+function replyProjectKey(reply) {
+  const mb = mailboxList.find((x) => x.name === reply.from.id)
+  return mb && mb.project ? projectKey(mb.project) : null
+}
+function sortListOf() {
+  return toSortOf(seen.values()).filter((x) => !sortedIds.has(x.request.id) && (!FILTER.project || replyProjectKey(x.reply) === FILTER.project))
+}
+function markSorted(id) {
+  sortedIds.add(id)
+  saveSorted()
+  renderToSort()
+}
+// Copies the request and its reply as they are (not edited), for gathering into an item in the planning session. Marks the entry sorted
+// only once the copy worked
+async function copyForItem(request, reply) {
+  try {
+    await navigator.clipboard.writeText(`${request.body}\n\n${reply.body}`)
+  } catch {
+    setStatus(`Could not copy #${request.seq}: the clipboard is not available. It stays in To sort.`)
+    return
+  }
+  markSorted(request.id)
+  setStatus(`Copied #${request.seq} and its reply #${reply.seq}`)
+}
+function sortEntry({ request, reply }) {
+  const row = el('div', 'tosort-item')
+  row.title = `Click to show reply #${reply.seq}`
+  const first = (request.body || '').split('\n').find((l) => l.trim()) || '(no text)'
+  row.append(el('div', 'tosort-title', first))
+  row.append(el('div', 'tosort-who', `#${request.seq} · reply from ${reply.from.id} (#${reply.seq})`))
+  const btns = el('div', 'tosort-btns')
+  const copy = el('button', 'linkbtn', 'Copy for an item')
+  copy.type = 'button'
+  copy.title = 'Copy the request and its reply as they are, to gather into an item. The entry is then marked sorted'
+  copy.onclick = (e) => { e.stopPropagation(); copyForItem(request, reply) }
+  const discard = el('button', 'linkbtn', 'Discard')
+  discard.type = 'button'
+  discard.title = 'Mark this request sorted (it leaves the list; nothing is sent)'
+  discard.onclick = (e) => { e.stopPropagation(); markSorted(request.id) }
+  btns.append(copy, discard)
+  row.append(btns)
+  row.onclick = () => jumpTo({ oldestSeq: reply.seq })
+  return row
+}
+function renderToSort() {
+  const list = sortListOf()
+  $('toSortBox').hidden = list.length === 0
+  $('toSortHead').textContent = `To sort ${list.length}`
+  const root = $('toSort')
+  root.textContent = ''
+  for (const x of list) root.append(sortEntry(x))
+}
+
 // The roadmap checks of an index (C123, docs:check's findings sent with the index). Nothing is shown for a clean check (0 and 0). An index
 // sent without `check` (an older docs:index, or no check) is "not checked", never "no findings". The findings are text (textContent), and
 // they open from the count
@@ -2495,6 +2573,11 @@ function checkNodeOf(ix) {
 }
 
 function renderItems() {
+  renderItemsOnly()
+  renderToSort()
+}
+
+function renderItemsOnly() {
   const root = $('items')
   root.textContent = ''
   const shown = indexList.filter((ix) => !FILTER.project || projectKey(ix.project) === FILTER.project)
@@ -3349,6 +3432,8 @@ let historyReady = false
 async function loadHistory() {
   await catchUp(0, false)
   historyReady = true
+  pruneSorted() // the To sort ids of requests no longer loaded are dropped (C23)
+  renderToSort()
   $('list').scrollTop = $('list').scrollHeight
   // 履歴が揃ってから、報告の数え方 (人の後の Message) を決め直す (C183)。loadEvents が失敗しても、ここで描き直すので止まらない
   if (mailboxList.length) { renderMailboxes(); ensureReports() }

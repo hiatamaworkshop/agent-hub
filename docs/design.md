@@ -791,6 +791,7 @@ Open questions:
 1. Whether to keep requests tied to an item as awaiting reply under decision a of §9-8, or to delete them with the retention period since they can be followed on the item side (§9-9).
 2. Where to show the sorting of requests without items (the badge's "the human's move", or below the Items pane). Where to record that something was sorted (holding it on the Hub would be knowledge; can it be done in a delivery shape, such as sending a notice with `meta`?).
    **Decided (2026-11-30, C23).** Below the Items pane, not as a human's move: an unsorted request stops nothing if left alone, and counting it in Needs you would blur what does. The record is the page's `localStorage`, a display setting like the filters: a notice with `meta` would be handed to a Mailbox and start a turn under Channels (card states, §3.15), and a new field would make the Hub hold whether a conversation was gathered, which is knowledge (§3.14). The cost is that another browser shows the list again until retention deletes the request.
+   **Built (C23)**: `toSortOf` in `src/shared/card-state.js` gives the requests to sort (the human's request without `meta.item`, not an unedited forward, with a reply; the latest reply is the one shown); `renderToSort` in `public/index.html` lists them below the Items pane, and the sorted ids are kept in `localStorage`.
 
 ## 4. Security
 

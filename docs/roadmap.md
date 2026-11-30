@@ -24,7 +24,6 @@ Open items are written as `### C<n>. Title` sections under "Items" at the end (d
 
 In the order they will be taken up. Only items without a status line and blocked items are listed (titles come from the index). Reordering is a human's decision.
 
-- [ ] C23
 
 (Items with a status line are listed under "Items".)
 
@@ -707,6 +706,11 @@ In the order they will be taken up. Only items without a status line and blocked
   - Changed: design.md §5, §6.1b, §6.1al, §6.3 (B1, B3), §7; docs/proofs.md D17; CLAUDE.md map; `tools/probe/v2/` (its own `package.json`) and `tools/probe/README.md`. Commit `9de0b01`. C197 held until a release delivers.
   - Checked: `npm test` 883 pass, 0 fail (3 of 4 runs; one run failed one assertion, not identified, the change being docs and a probe only); `docs:check` 0 errors.
   - Not checked: the escape, `meta` and question cases on `2026-07-28` (nothing delivered to look at); no reviewer read it.
+- [x] C23 Prompting the sorting of requests without an item (2026-11-30, closed on the user's word; no reviewer connected)
+  - Found/decided: decided 2026-11-30 (open question 2 of design.md §3.16): a `To sort` list below Items, not a human's move; the choices are kept in localStorage; no Hub change.
+  - Changed: `src/shared/card-state.js` (`toSortOf`), `src/shared/card-state.test.ts`, `public/index.html` (`renderToSort`, `copyForItem`, `markSorted`, `pruneSorted`; ids in localStorage `agent-hub.sorted`), `tools/dev/ui-check.mjs` (To sort scenes), docs/usage.md, design.md §3.16.
+  - Checked (leader): `npm run typecheck` clean; `npm test` 926 pass, 0 fail; `npm run ui:check` 263 ok, 0 NG; `npm run docs:check` 0 errors.
+  - Not checked: no review (no reviewer connected); `Copy for an item` not pressed in a scene (no clipboard in headless Chrome); `pruneSorted` has no scene; no live browser run with a real reply.
 - [x] C123 Send `docs:check` results to the Hub with the index (2026-11-30, reviewed; closed on the user's word)
   - Found/decided: split from C9 on 2026-11-03; decided 2026-11-29 in the planning session, narrowed to the results (the CHANGED half moved to C198).
   - Changed: `src/docs-check/findings.ts` (shared `ledgerFindings` / `checkOf`, used by docs:check and docs:index), `send-index.ts` (`check` sent with the index; `indexBody` cuts findings from the end to stay under the Hub's 1 MB limit less 4 KB, counts real), `push-index.ts`, `main.ts`, `src/hub/indexes.ts` (`check` validated, kept, returned; null = not checked), `public/index.html` (Items: counts, findings as text, "not checked"), `tools/dev/ui-check.mjs` (C123 scenes; the C71 reduce-motion scene waits until no card flashes before clearing its record), protocol.md §3, design.md §3.12, usage.md, conventions-log.md, tests.
@@ -1149,19 +1153,6 @@ design.md §9-5. Even after moving, the source of truth for Mailboxes, roles and
 Status: held(until Claude Code supports MCP Events)
 
 Add `io.modelcontextprotocol/events` (`events/stream`) to the shim (design.md §7).
-
-### C23. Prompting the sorting of requests without an item
-
-When a request without `meta.item` gets a reply, have the human choose "gather into an item / discard" (design.md §3.16).
-Decided 2026-11-30 (open question 2 of §3.16, where the reasons are): the prompt is a `To sort` list below the Items pane, not a human's move (it does not stop anything if left alone, so it stays out of Needs you, the tab title and the favicon). The choice is kept in the page's `localStorage`, like the other display settings; the Hub gets no new endpoint, field or `meta` key. Gathering itself happens in the planning session (who files items, top of this file); the page only hands over the text. An entry the Hub has deleted by retention leaves the list with it.
-
-#### Done when
-- [ ] `src/shared/card-state.js` has a function that, from the Messages the page holds, returns the requests to sort: `kind: request` written by the human (`from.type: user`), with no `meta.item`, not an unedited forward (`forwardedFrom`), with at least one `kind: reply` whose `replyTo` is that request. Unit tests cover each exclusion (with `meta.item`, forwarded, from a Mailbox, no reply yet) and one included request.
-- [ ] Below the Items pane, a `To sort N` heading lists those requests for the selected project (the project of the Mailbox that replied); with none it is hidden. Each entry shows the request's first line and the replying Mailbox, jumps to the reply when pressed (`jumpTo`), and has two buttons: `Copy for an item` (copies the request and reply bodies as they are, unedited, then marks the entry sorted) and `Discard` (marks it sorted).
-- [ ] Sorted request ids are kept in `localStorage`; ids no longer among the loaded Messages are dropped from it on load. Sorting sends nothing to the Hub (no Message, no new API call).
-- [ ] The list does not change Needs you, the `You` badge, the tab title or the favicon (`humanTurnOf` and `tabWaitingOf` unchanged).
-- [ ] A `ui:check` scene: a human request without an item and its reply give one `To sort` entry; a human request with `meta.item` and its reply give none; after `Discard` the entry is gone and stays gone after a reload.
-- [ ] usage.md describes the list. `npm test`, `npm run ui:check` and `npm run docs:check` pass.
 
 ### C35. Relaying requests from projects with their own ledger
 Status: held(until running it shows what is needed)

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
   BACKGROUND_MAX_MINUTES, EVENT_LABEL, NONE, STALE_HANDED_HOURS, absentTargets, addTally, eventDetailOf, humanTurnOf,
-  itemRequestOf, lastSeenOf, needsOf, outgoingTargets, projectKeyOf, reflectedOf, runningOf, sectionsOf, staleEvent, staleHandedHours, stateOf, summaryOf,
+  itemRequestOf, lastSeenOf, needsOf, outgoingTargets, projectKeyOf, reflectedOf, runningOf, sectionsOf, staleEvent, staleHandedHours, stateOf, summaryOf, toSortOf,
 } from './card-state.js'
 import type { CardContext } from './card-state.js'
 import { normalizeProjectPath } from './types.js'
@@ -724,6 +724,50 @@ describe('reflectedOf: the project is compared by its normalized key (C22)', () 
   it('a different project is still not counted, after normalizing', () => {
     const r = reqMsg(11, { ...itemOfReq(0), project: 'C:/Users/kazuh/other' })
     assert.deepEqual(reflectedOf({ id: 'C22', mark: 'x' }, LOWER, [r]), { req: null, reflected: false })
+  })
+})
+
+// C23: the requests to sort (design.md §3.16, open question 2). A request the human wrote, without meta.item, with a reply to it
+describe('toSortOf: the requests to sort (C23)', () => {
+  // A Message as the page holds it: its id and seq, the human's request by default, and a Mailbox's reply by default
+  const msg = (id: string, seq: number, over: Record<string, unknown> = {}) => ({ id, seq, kind: 'request', from: { type: 'user', id: 'browser' }, body: `body ${id}`, ...over })
+  const reply = (id: string, seq: number, replyTo: string, over: Record<string, unknown> = {}) => ({ id, seq, kind: 'reply', replyTo, from: { type: 'mailbox', id: 'demo.deployer' }, body: `reply ${id}`, ...over })
+
+  it('includes a human request without an item that has a reply, with that reply', () => {
+    const req = msg('r1', 1)
+    const rep = reply('p1', 2, 'r1')
+    assert.deepEqual(toSortOf([req, rep]), [{ request: req, reply: rep }])
+  })
+
+  it('gives the latest reply (the highest seq) when a request has several replies', () => {
+    const req = msg('r1', 1)
+    const first = reply('p1', 2, 'r1')
+    const second = reply('p2', 5, 'r1')
+    assert.deepEqual(toSortOf([second, req, first]), [{ request: req, reply: second }])
+  })
+
+  it('excludes a request with meta.item: it is an item request, counted on its card', () => {
+    assert.deepEqual(toSortOf([msg('r1', 1, { meta: { item: { id: 'C1', project: '/w/a' } } }), reply('p1', 2, 'r1')]), [])
+  })
+
+  it('excludes an unedited forward of a request (forwardedFrom), even with a reply to the original', () => {
+    assert.deepEqual(toSortOf([msg('r1', 1, { forwardedFrom: 9, forwardedSender: 'demo.leader' }), reply('p1', 2, 'r1')]), [])
+  })
+
+  it('excludes a request from a Mailbox (an agent\'s question is not the human\'s to sort)', () => {
+    assert.deepEqual(toSortOf([msg('r1', 1, { from: { type: 'mailbox', id: 'demo.leader' } }), reply('p1', 2, 'r1')]), [])
+  })
+
+  it('excludes a request with no reply yet, and a reply that names another request', () => {
+    assert.deepEqual(toSortOf([msg('r1', 1)]), [])
+    assert.deepEqual(toSortOf([msg('r1', 1), reply('p1', 2, 'r0')]), [])
+  })
+
+  it('lists several requests in the order of their seq', () => {
+    const a = msg('r2', 4)
+    const b = msg('r1', 1)
+    const out = toSortOf([a, reply('p2', 6, 'r2'), b, reply('p1', 3, 'r1')])
+    assert.deepEqual(out.map((x) => x.request.seq), [1, 4])
   })
 })
 

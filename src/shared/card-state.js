@@ -467,3 +467,31 @@ export function reflectedOf(entry, project, messages) {
   const now = entry.conditions ? entry.conditions.done : undefined
   return { req, reflected: typeof sent === 'number' && typeof now === 'number' && now > sent }
 }
+
+/**
+ * The requests to sort (design.md §3.16, open question 2; C23): a request the human wrote without `meta.item`, not an unedited forward
+ * (`forwardedFrom`), that has at least one reply (`kind: reply` whose `replyTo` is the request's id). Each entry gives the request and
+ * its reply. When a request has several replies, the latest one (the highest seq) is the one given. Sorted by the request's seq.
+ * It is a display only: nothing here is sent or stored (the sorted ids are kept by the page, in localStorage).
+ * @param {Iterable<any>} messages the Messages the caller holds, in any order
+ * @returns {{ request: any, reply: any }[]}
+ */
+export function toSortOf(messages) {
+  const all = [...messages]
+  /** @type {Map<string, any>} */
+  const latestReply = new Map()
+  for (const m of all) {
+    if (m.kind !== 'reply' || typeof m.replyTo !== 'string') continue
+    const prev = latestReply.get(m.replyTo)
+    if (!prev || m.seq > prev.seq) latestReply.set(m.replyTo, m)
+  }
+  /** @type {{ request: any, reply: any }[]} */
+  const out = []
+  for (const m of all) {
+    if (m.kind !== 'request' || !m.from || m.from.type !== 'user' || m.forwardedFrom) continue
+    if (m.meta && m.meta.item) continue
+    const reply = latestReply.get(m.id)
+    if (reply) out.push({ request: m, reply })
+  }
+  return out.sort((a, b) => a.request.seq - b.request.seq)
+}
