@@ -24,7 +24,6 @@ Open items are written as `### C<n>. Title` sections under "Items" at the end (d
 
 In the order they will be taken up. Only items without a status line and blocked items are listed (titles come from the index). Reordering is a human's decision.
 
-- [ ] C199
 
 (Items with a status line are listed under "Items".)
 
@@ -718,6 +717,11 @@ In the order they will be taken up. Only items without a status line and blocked
   - Checked: leader: `npm run typecheck` clean, `npm test` 915 pass / 0 fail before the review fixes, `npm run ui:check` 260 ok / 0 NG after the C71 scene fix, `npm run docs:check` 0 errors. User (planning session): `npm test` 919 pass / 0 fail after the review fixes. Deployer: `ui:check` 3 runs in a row, 0 NG, after the C71 fix.
   - Review: reviewer #933 found two problems, both fixed (a body over 1 MB refused with 413, now cut by the byte cap; design.md §3.12 still said not built). Notes not acted on: the indexes.ts comment "counts equal the findings" does not hold when findings are cut; the opened list shows no note when findings were cut.
   - Not checked: a live `docs:index` against a running Hub; the reviewer did not read the review fixes; the C71 flake (2 of 3 runs in the planning session) did not reproduce in 11 runs, so its trigger, and whether C123 causes it, is unknown. The scene now waits for flashes to end and logs timings on failure.
+- [x] C199 Send `npm test` results to a lighthouse when a variable names the sender (2026-12-05, closed on the user's word; no reviewer connected)
+  - Found/decided: filed 2026-12-05 from dcp-lighthouse (its C49, plan A): most runs here come from team sessions, which type only `npm test`, so the send sits behind it; the path lives in a user environment variable, not in the repository.
+  - Changed: `tools/dev/test.mjs` (new `npm test` entry; `testCommand` picks the arguments, the exit code passes through), `package.json` (`test`), `src/npm-test.test.ts`, docs/usage.md (Development).
+  - Checked: `npm run typecheck` clean; `npm test` 930 pass, 0 fail with the variable unset; `npm run test:coverage` exit 0; `docs:check` 0 errors. With the real sender and `LIGHTHOUSE_INGEST_URL=http://localhost:3001` the run printed `sent agent-hub build …: 930 results, 0 failed` and the resident lighthouse went from 14 to 15 builds, the last of job `agent-hub`.
+  - Not checked: no review (no reviewer connected); the missing-file warning was seen only through `testCommand`, not in a full run; CI on Linux not yet run with this entry.
 - [x] C22 Deriving "reflected" for requests on an item from changes in the index (2026-11-29, closed on the user's word; no reviewer connected)
   - Found/decided: decided 2026-11-29 in the planning session; the index already carried `conditions.done` and `closed`, only the done count at send time was missing.
   - Changed: `src/shared/card-state.js` (`itemRequestOf`, `reflectedOf`, `projectKeyOf`), `src/shared/card-state.test.ts`, `public/index.html` (`meta.item.done` at send time via `withDoneAtSend`; reflected on the item card, closed rows and the item dialog; `projectKey` delegates to `projectKeyOf` with a fallback copy), `tools/dev/ui-check.mjs` (scenes C1001-C1007), protocol.md §2 (`meta.item.done`), design.md §3.15 / §3.16, docs/proofs.md R1. The project is matched by the normalized key (the same rule as normalizeProjectPath), a fix asked by the user before the close.
@@ -1276,14 +1280,3 @@ Raised 2026-11-25 with C196. If Claude Code registers a channel server that nego
 Status: held(after C11; the shape of `CHANGED` is not declared yet)
 
 Split from C123 on 2026-11-29. A deployer's reply whose `CHANGED` lists `src/` but no `docs/` is a likely case of docs falling behind (design.md §3.12, layer 1). Whether it is read by the Hub (once C11 declares message shapes) or by the leader's checking steps is open.
-
-### C199. Send `npm test` results to a lighthouse when a variable names the sender
-
-Filed from dcp-lighthouse on 2026-12-05 (its C49, plan A). dcp-lighthouse keeps a resident server that reads test results as a stream and names tests that keep failing; in seven days it received 4 runs of this repository's tests, all typed by hand through an outside wrapper. Most runs here come from team sessions, which type `npm test` and nothing else, so the send has to sit behind `npm test`. The sender is dcp-lighthouse's `server/scripts/lighthouse-test.mjs` (no dependencies; it runs `node <arguments>`, and with `LIGHTHOUSE_INGEST_URL` set adds a JUnit reporter and posts the result, never changing the exit code). This repository holds no path to it: a user environment variable does.
-
-#### Done when
-- [ ] With `LIGHTHOUSE_TEST_SENDER` naming an existing file, `npm test` runs `node <that file> --job agent-hub -- --import tsx --test "src/**/*.test.ts"`; with it unset or empty, `npm test` runs `node --import tsx --test "src/**/*.test.ts"` as today. Output and exit code are the tests' own in both cases
-- [ ] A variable naming a missing file prints one warning line on stderr and runs the tests as if unset
-- [ ] Tests cover the three cases (unset or empty, an existing file, a missing file) without starting the real test suite
-- [ ] `npm run test:coverage` and CI do not go through the sender
-- [ ] usage.md says what the variable does, where the sender lives, and that nothing is sent without it

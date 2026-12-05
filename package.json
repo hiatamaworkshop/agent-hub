@@ -15,7 +15,7 @@
     "hub:dev": "node --env-file-if-exists=.env --watch --import tsx src/hub/main.ts",
     "build": "tsc",
     "typecheck": "tsc --noEmit",
-    "test": "node --import tsx --test \"src/**/*.test.ts\"",
+    "test": "node tools/dev/test.mjs",
     "test:coverage": "node tools/dev/coverage.mjs",
     "probe": "node tools/probe/probe.mjs",
     "docs:check": "node --import tsx src/docs-check/main.ts",
