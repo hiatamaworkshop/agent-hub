@@ -24,6 +24,7 @@ Open items are written as `### C<n>. Title` sections under "Items" at the end (d
 
 In the order they will be taken up. Only items without a status line and blocked items are listed (titles come from the index). Reordering is a human's decision.
 
+- [ ] C199
 
 (Items with a status line are listed under "Items".)
 
@@ -1275,3 +1276,14 @@ Raised 2026-11-25 with C196. If Claude Code registers a channel server that nego
 Status: held(after C11; the shape of `CHANGED` is not declared yet)
 
 Split from C123 on 2026-11-29. A deployer's reply whose `CHANGED` lists `src/` but no `docs/` is a likely case of docs falling behind (design.md §3.12, layer 1). Whether it is read by the Hub (once C11 declares message shapes) or by the leader's checking steps is open.
+
+### C199. Send `npm test` results to a lighthouse when a variable names the sender
+
+Filed from dcp-lighthouse on 2026-12-05 (its C49, plan A). dcp-lighthouse keeps a resident server that reads test results as a stream and names tests that keep failing; in seven days it received 4 runs of this repository's tests, all typed by hand through an outside wrapper. Most runs here come from team sessions, which type `npm test` and nothing else, so the send has to sit behind `npm test`. The sender is dcp-lighthouse's `server/scripts/lighthouse-test.mjs` (no dependencies; it runs `node <arguments>`, and with `LIGHTHOUSE_INGEST_URL` set adds a JUnit reporter and posts the result, never changing the exit code). This repository holds no path to it: a user environment variable does.
+
+#### Done when
+- [ ] With `LIGHTHOUSE_TEST_SENDER` naming an existing file, `npm test` runs `node <that file> --job agent-hub -- --import tsx --test "src/**/*.test.ts"`; with it unset or empty, `npm test` runs `node --import tsx --test "src/**/*.test.ts"` as today. Output and exit code are the tests' own in both cases
+- [ ] A variable naming a missing file prints one warning line on stderr and runs the tests as if unset
+- [ ] Tests cover the three cases (unset or empty, an existing file, a missing file) without starting the real test suite
+- [ ] `npm run test:coverage` and CI do not go through the sender
+- [ ] usage.md says what the variable does, where the sender lives, and that nothing is sent without it
