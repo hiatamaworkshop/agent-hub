@@ -1280,3 +1280,11 @@ Raised 2026-11-25 with C196. If Claude Code registers a channel server that nego
 Status: held(after C11; the shape of `CHANGED` is not declared yet)
 
 Split from C123 on 2026-11-29. A deployer's reply whose `CHANGED` lists `src/` but no `docs/` is a likely case of docs falling behind (design.md §3.12, layer 1). Whether it is read by the Hub (once C11 declares message shapes) or by the leader's checking steps is open.
+
+### C200. Show which item a role is on, on its card and on "Needs you"
+Status: proposed
+
+Raised 2026-12-13 by the user, from traffic-flock: the leader's card said "Needs you (decision, action) · 29m" and the HUMAN card "Needs you 3", but nothing on the page said the wait was about C44; the human had to remember it or read the Messages. The Hub already has it: every Message of that round trip carried `meta.item` C44 (the human's request, the leader's requests to the deployer and the reviewer, their replies and the leader's report to the human; Messages 1544–1553), and the item card has the progress (design.md §3.15, C22, C77).
+
+- Idea: the Mailbox card shows, next to the role tag, the item of the latest open or just-answered request it holds (`C44`), and a Needs-you line names it (`Needs you (decision, action) · C44`). The HUMAN card's "Needs you" lists the items it waits on. Clicking the ID opens the item card.
+- To decide: which Message names the item when the latest one has no `meta.item` (Message 1545 had none); what shows when a run (C153) holds several items, against C154 / C155; how long the ID stays after the item is closed (the index no longer has it); whether `team status` (C139) prints the same.
