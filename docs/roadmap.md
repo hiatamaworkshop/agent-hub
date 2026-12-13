@@ -24,7 +24,6 @@ Open items are written as `### C<n>. Title` sections under "Items" at the end (d
 
 In the order they will be taken up. Only items without a status line and blocked items are listed (titles come from the index). Reordering is a human's decision.
 
-- [ ] C200
 
 (Items with a status line are listed under "Items".)
 
@@ -707,6 +706,12 @@ In the order they will be taken up. Only items without a status line and blocked
   - Changed: design.md §5, §6.1b, §6.1al, §6.3 (B1, B3), §7; docs/proofs.md D17; CLAUDE.md map; `tools/probe/v2/` (its own `package.json`) and `tools/probe/README.md`. Commit `9de0b01`. C197 held until a release delivers.
   - Checked: `npm test` 883 pass, 0 fail (3 of 4 runs; one run failed one assertion, not identified, the change being docs and a probe only); `docs:check` 0 errors.
   - Not checked: the escape, `meta` and question cases on `2026-07-28` (nothing delivered to look at); no reviewer read it.
+- [x] C200 Show which item a role is on, on its card and on "Needs you" (2026-12-13, closed on the user's word; no reviewer connected)
+  - Found/decided: raised 2026-12-13 from traffic-flock: a waiting card did not say it was about C44, though every Message of the round trip carried `meta.item`. Implemented by a session outside the Hub at the user's request (the Hub was in use by another team). Defaults taken: the ids come from the requests open in the Mailbox, and on `Needs you` from the Messages behind it first; up to 3, then `+N`; no timer; a closed or unindexed item is plain text; `team status` unchanged.
+  - Changed: `src/shared/card-state.js` (`itemsOf`), `src/shared/card-state.test.ts`, `public/index.html` (ids beside the role tag, in the `Needs you` line and on the map's You node; `fetchOpen` shared with the map), `tools/dev/ui-check.mjs` (C200 scenes), design.md §3.15, usage.md. No Hub change. Commit `d2c0529`.
+  - Checked: `npm run typecheck` clean; `npm run ui:check` 270 ok, 0 NG; `npm test` 936 of 937 in a worktree named `agent-hub-c200`, the one failure (project-source.test.ts expects the folder name `agent-hub`) passing in the main tree; `npm run docs:check` 0 errors.
+  - Seen in the user's browser on a live traffic-flock run (2026-12-13, after the close was asked): C45 beside the role tag of the leader (Waiting on others) and the deployer (Working), no layout problem in the narrow sidebar.
+  - Not checked: no review (no reviewer connected); the Needs you line and the You node were not seen on a real team (ui:check scenes only).
 - [x] C23 Prompting the sorting of requests without an item (2026-11-30, closed on the user's word; no reviewer connected)
   - Found/decided: decided 2026-11-30 (open question 2 of design.md §3.16): a `To sort` list below Items, not a human's move; the choices are kept in localStorage; no Hub change.
   - Changed: `src/shared/card-state.js` (`toSortOf`), `src/shared/card-state.test.ts`, `public/index.html` (`renderToSort`, `copyForItem`, `markSorted`, `pruneSorted`; ids in localStorage `agent-hub.sorted`), `tools/dev/ui-check.mjs` (To sort scenes), docs/usage.md, design.md §3.16.
@@ -1281,24 +1286,3 @@ Raised 2026-11-25 with C196. If Claude Code registers a channel server that nego
 Status: held(after C11; the shape of `CHANGED` is not declared yet)
 
 Split from C123 on 2026-11-29. A deployer's reply whose `CHANGED` lists `src/` but no `docs/` is a likely case of docs falling behind (design.md §3.12, layer 1). Whether it is read by the Hub (once C11 declares message shapes) or by the leader's checking steps is open.
-
-### C200. Show which item a role is on, on its card and on "Needs you"
-
-Raised 2026-12-13 by the user, from traffic-flock: the leader's card said "Needs you (decision, action) · 29m" and the HUMAN card "Needs you 3", but nothing on the page said the wait was about C44; the human had to remember it or read the Messages. The Hub already has it: every Message of that round trip carried `meta.item` C44 (the human's request, the leader's requests to the deployer and the reviewer, their replies and the leader's report to the human; Messages 1544–1553), and the item card has the progress (design.md §3.15, C22, C77).
-
-- Idea: the Mailbox card shows, next to the role tag, the item of the latest open or just-answered request it holds (`C44`), and a Needs-you line names it (`Needs you (decision, action) · C44`). The HUMAN card's "Needs you" lists the items it waits on. Clicking the ID opens the item card.
-- To decide: which Message names the item when the latest one has no `meta.item` (Message 1545 had none); what shows when a run (C153) holds several items, against C154 / C155; how long the ID stays after the item is closed (the index no longer has it); whether `team status` (C139) prints the same.
-
-Decided 2026-12-13: the user asked a session outside the Hub to implement it (the Hub was in use by another team's run). The four points above, taken by default and open to change:
-- The ids are the `meta.item` of the requests open in the Mailbox (owed and sent). On `Needs you` the Messages that make it the person's turn go first; when they name none, the open requests do.
-- Several items are all shown, latest first: up to 3, then `+N`. Nothing new is carried for a run (C154 is unchanged).
-- There is no timer: an id leaves with its request or report. A closed or unindexed item is plain text, not a link.
-- `team status` is unchanged.
-
-#### Done when
-- [x] A Mailbox card shows, beside the role tag, the items of the requests open in it, also when the latest of them has no `meta.item`
-- [x] A `Needs you` line names the items (`Needs you (action) · C44 · <age>`), and the map's You node lists the items waited on
-- [x] Pressing an id opens the item's card without changing the addressee; an id not in an index is plain text
-- [x] Once the request is answered and the person has replied to the report, the id is gone
-
-Checked 2026-12-13: `npm run ui:check` (the C200 scenes: the tag, the `Needs you` line, the You node, opening the card, an id not in the index, the id gone after the person's reply), the `itemsOf` tests in card-state.test.ts, typecheck, `npm run docs:check`. `npm test`: 936 of 937 in a worktree named `agent-hub-c200`; the one failure (project-source.test.ts, several roots) expects the folder name `agent-hub`, and passes there. Not checked: the look in the browser by eye, and a real team's round trip.
