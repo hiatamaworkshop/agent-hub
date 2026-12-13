@@ -267,16 +267,77 @@ export function humanTurnOf(mb, ctx) {
   // section with content, and the person has not written to this Mailbox since. The Hub gives only its seq and time; the page holds (or
   // fetches) the body. Until the body is held nothing counts, so the card waits for the page
   const report = mb.backlog && mb.backlog.lastToUser
-  if (report && ctx.historyReady !== false) {
-    const body = ctx.messageOf(report.seq)
-    const newer = typeof ctx.personWroteAfter === 'function' && ctx.personWroteAfter(mb.name, report.seq)
-    const needs = body && !newer ? needsOf(body.body || '') : []
-    if (needs.length) {
-      t = addTally(t, { count: 1, oldestAt: report.ts, oldestSeq: report.seq })
-      for (const k of needs) why.push(/** @type {Record<string, string>} */ (NEEDS_LABEL)[k] ?? k)
-    }
+  const needs = reportNeedsOf(mb, ctx)
+  if (needs.length) {
+    t = addTally(t, { count: 1, oldestAt: report.ts, oldestSeq: report.seq })
+    for (const k of needs) why.push(/** @type {Record<string, string>} */ (NEEDS_LABEL)[k] ?? k)
   }
   return { ...t, detail: why.join(', ') }
+}
+
+/**
+ * What the Mailbox's latest report to the person still asks for (C183): empty when there is no report, the body is not held yet, the
+ * person has written since, or no section asks for anything.
+ * @param {any} mb
+ * @param {CardContext} ctx
+ */
+function reportNeedsOf(mb, ctx) {
+  const report = mb.backlog && mb.backlog.lastToUser
+  if (!report || ctx.historyReady === false) return []
+  const body = ctx.messageOf(report.seq)
+  const newer = typeof ctx.personWroteAfter === 'function' && ctx.personWroteAfter(mb.name, report.seq)
+  return body && !newer ? needsOf(body.body || '') : []
+}
+
+/** A roadmap item ID, the shape the shim lets through (format.ts). */
+const ITEM_ID = /^C[1-9][0-9]*$/
+
+/**
+ * The roadmap items a card is about (design.md §3.15; C200): the `meta.item` of the Messages behind it, the latest first.
+ * The Messages are the requests still open in the Mailbox (the ones it owes a reply to and the ones it sent). On Needs you, the
+ * Messages that make it the person's turn (a request to the person, a report that asks for something, the unread one of `check inbox`)
+ * go first: when one of them names an item, only those are given, and otherwise the open requests are. An item of another project is
+ * left out. Nothing is remembered: the item leaves the card with the request or the report.
+ * `missing` lists the seqs the caller does not hold, so it can fetch them.
+ * @param {any} mb a Mailbox as the Hub describes it
+ * @param {CardContext} ctx
+ * @param {{ key: string, detail?: string } | null} state what stateOf gave for this Mailbox
+ * @returns {{ items: { id: string, project: string | null }[], missing: number[] }}
+ */
+export function itemsOf(mb, ctx, state) {
+  const b = mb.backlog
+  /** @type {Set<number>} */
+  const missing = new Set()
+  if (!b) return { items: [], missing: [] }
+  /** @param {number[]} seqs */
+  const read = (seqs) => {
+    /** @type {Map<string, { id: string, project: string | null }>} */
+    const found = new Map()
+    for (const seq of [...seqs].sort((x, y) => y - x)) {
+      const m = ctx.messageOf(seq)
+      if (!m) {
+        missing.add(seq)
+        continue
+      }
+      const it = m.meta && m.meta.item
+      if (!it || typeof it.id !== 'string' || !ITEM_ID.test(it.id)) continue
+      const project = typeof it.project === 'string' ? it.project : null
+      if (project && mb.project && projectKeyOf(project) !== projectKeyOf(mb.project)) continue
+      if (!found.has(it.id)) found.set(it.id, { id: it.id, project: project ?? mb.project ?? null })
+    }
+    return [...found.values()]
+  }
+  const sent = (b.outgoing && b.outgoing.to) || []
+  if (state && state.key === 'you') {
+    /** @type {number[]} */
+    const behind = sent.filter((/** @type {any} */ a) => a.type === 'user').flatMap((/** @type {any} */ a) => a.seqs || [])
+    if (reportNeedsOf(mb, ctx).length) behind.push(b.lastToUser.seq)
+    if (state.detail === 'check inbox' && b.unread && typeof b.unread.oldestSeq === 'number') behind.push(b.unread.oldestSeq)
+    const items = read(behind)
+    if (items.length) return { items, missing: [...missing] }
+  }
+  const held = [...((b.awaitingReply && b.awaitingReply.seqs) || []), ...sent.flatMap((/** @type {any} */ a) => a.seqs || [])]
+  return { items: read(held), missing: [...missing] }
 }
 
 /** The detail of a Stopped whose request was handed before this Hub started (C142). */

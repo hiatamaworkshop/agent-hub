@@ -2644,6 +2644,74 @@ try {
     const eventsNode = await mapNodeState('ag.deployer')
     verify('C186: Events のある Mailbox のノードには ? が付かない (ag.deployer は Idle)', !!eventsNode && eventsNode.text === 'Idle' && !eventsNode.title.includes('No hook events'), eventsNode)
   }
+  // C200: the card says which item it is about. The id comes from the meta.item of the requests open in the Mailbox (and of the
+  // report that needs the human), sits beside the role tag and in the Needs you line, is listed on the You node, and opens the item
+  {
+    const c2Cwd = join(work, 'c200')
+    await evaluate('resetFilters()') // earlier scenes leave a project or Mailbox filter, which would hide these cards
+    await api('PUT', '/indexes', { project: c2Cwd, source: 'docs/roadmap.md', items: [{ id: 'C44', title: 'C200 の場面の項目', status: 'decided', conditionTexts: [], promise: null, line: 1, conditions: null }] })
+    const l = await api('POST', '/mailboxes/c200.leader/attach', { client: 'claude-code', role: 'leader', cwd: c2Cwd, sessionId: 's-c2-l' })
+    const d = await api('POST', '/mailboxes/c200.deployer/attach', { client: 'claude-code', role: 'deployer', cwd: c2Cwd, sessionId: 's-c2-d' })
+    const end = (mailbox, session) => api('POST', '/events/claude-code', { cwd: c2Cwd, hook_event_name: 'Stop', session_id: session }, { 'x-hub-mailbox': mailbox })
+    await end('c200.leader', 's-c2-l')
+    await end('c200.deployer', 's-c2-d')
+    const read = async () => evaluate(`(() => {
+      const cards = {}
+      for (const b of document.querySelectorAll('#mailboxes .mb')) {
+        const name = b.querySelector('.name').textContent
+        if (!name.startsWith('c200.')) continue
+        const tag = b.querySelector('.name').parentElement.querySelector('.itemrefs')
+        cards[name] = { tag: tag ? tag.textContent : '', state: (b.querySelector('.state') || {}).textContent || '', link: !!(tag && tag.querySelector('.jump')) }
+      }
+      return cards
+    })()`)
+    const req = await api('POST', '/messages', { kind: 'request', to: { type: 'mailbox', id: 'c200.leader' }, body: 'GOAL: C44 の場面', meta: { item: { id: 'C44', project: c2Cwd, source: 'docs/roadmap.md', promise: null } } })
+    await ackAll(l.attachmentId)
+    const job = await api('POST', '/messages', { kind: 'request', to: { type: 'mailbox', id: 'c200.deployer' }, body: 'GOAL: item の指定のない依頼' }, { 'x-hub-attachment': l.attachmentId })
+    await ackAll(d.attachmentId)
+    await end('c200.leader', 's-c2-l')
+    await sleep(2500)
+    let got = await read()
+    verify('C200: leader の役割タグの横に、持っている依頼の項目が出る (部下に送った依頼に item がなくても)', got['c200.leader']?.tag === 'C44' && got['c200.leader'].link, got)
+    verify('C200: item のない依頼だけを持つ deployer には出ない', got['c200.deployer']?.tag === '', got)
+    await api('POST', '/messages', { kind: 'reply', replyTo: job.id, body: 'CHANGED: …' }, { 'x-hub-attachment': d.attachmentId })
+    await end('c200.deployer', 's-c2-d')
+    await ackAll(l.attachmentId)
+    await api('POST', '/messages', { kind: 'reply', replyTo: req.id, body: 'RESULT: できた\nNEEDS ACTION: push の指示', meta: { item: { id: 'C44', project: c2Cwd } } }, { 'x-hub-attachment': l.attachmentId })
+    await end('c200.leader', 's-c2-l')
+    await sleep(2500)
+    got = await read()
+    verify('C200: Needs you の行が項目を名指しする', got['c200.leader']?.state.startsWith('Needs you (action) · C44 · '), got)
+    const you = await evaluate(`(async () => {
+      const was = !$('map').hidden
+      if (!was) $('mapToggle').click()
+      await new Promise((r) => setTimeout(r, 1000))
+      const n = document.querySelector('#map .mapnode.human .youitems')
+      const text = n ? n.textContent : null
+      if (!was) $('mapToggle').click()
+      return text
+    })()`)
+    verify('C200: 地図の You ノードの Needs you の下に、待たれている項目が出る', typeof you === 'string' && you.includes('C44'), { you })
+    const opened = await evaluate(`(() => {
+      const card = [...document.querySelectorAll('#mailboxes .mb')].find((b) => b.querySelector('.name').textContent === 'c200.leader')
+      const before = $('to').value
+      card.querySelector('.state .itemref').click()
+      const out = { open: $('itemDialog').open, title: $('itemTitle').textContent, to: $('to').value === before }
+      $('itemDialog').close()
+      return out
+    })()`)
+    verify('C200: ID を押すと項目のカードが開く (宛先の選択は変わらない)', opened.open && opened.title.startsWith('C44. ') && opened.to, opened)
+    await api('DELETE', `/indexes?project=${encodeURIComponent(c2Cwd)}&source=${encodeURIComponent('docs/roadmap.md')}`)
+    await sleep(2000)
+    got = await read()
+    verify('C200: 索引にない項目 (閉じた項目) は ID だけで、押せない', got['c200.leader']?.tag === 'C44' && !got['c200.leader'].link, got)
+    await api('POST', '/messages', { kind: 'notice', to: { type: 'mailbox', id: 'c200.leader' }, body: '了解' })
+    await ackAll(l.attachmentId)
+    await end('c200.leader', 's-c2-l')
+    await sleep(2500)
+    got = await read()
+    verify('C200: 人が返したら、報告の項目はカードから消える', got['c200.leader']?.tag === '', got)
+  }
   // 接続しているセッションがひとつもない: Your move は出さない (C127)。すべて切り離してから地図を見る
   for (const mb of (await api('GET', '/mailboxes')).mailboxes) if (mb.attachment) await api('DELETE', `/attachments/${mb.attachment.attachmentId}`)
   await mapScene('接続しているセッションがない: Your move は出さない (C127)', 'no move')

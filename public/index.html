@@ -91,6 +91,11 @@
   .state.st-move { color: var(--st-you); }
   .state.st-unread { color: var(--muted); }
   .state.st-offline::before { content: "○ "; }
+  /* the items a card is about (C200): beside the role tag, in the state line and under the You node's Needs you */
+  .itemref { font-family: var(--mono); font-size: 11px; font-weight: 600; white-space: nowrap; }
+  .itemref.jump { cursor: pointer; text-decoration: underline; }
+  .itemrefs { margin-left: 6px; }
+  .state .itemrefs { margin-left: 0; }
   .mb .doing { font-size: 12px; color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .stc { font-size: 11px; font-weight: 600; padding: 0 6px; border-radius: 4px; border: 1px solid currentColor; white-space: nowrap; }
   /* roadmap の項目のカード (design.md §3.15)。1 行で、押すと request の下書きになる */
@@ -1946,7 +1951,7 @@ const reportCache = new Map() // seq → Message
 const reportMissing = new Set() // seq → 取ったが Hub にない
 const reportFetching = new Set()
 // 手元の Message、なければ取った報告の本文 (なければ null。その間は報告を数えない)
-function reportOrMessage(seq) { return bySeq(seq) || reportCache.get(seq) || null }
+function reportOrMessage(seq) { return bySeq(seq) || reportCache.get(seq) || mapMsgCache.get(seq) || null }
 // 人がこの Mailbox に、seq より新しい Message を送ったか (C183)。宛先は、Mailbox 名、その role (project が付いていれば同じプロジェクトの role)、
 // 購読しているトピックのどれか。手元にある分だけで見る (Hub の backlog は本文の宛先を持たない)
 function personWroteAfter(name, seq) {
@@ -1980,6 +1985,38 @@ function ensureReports() {
       .catch(() => {})
       .finally(() => reportFetching.delete(r.seq))
   }
+}
+// The items a Mailbox's card is about (C200; itemsOf in card-state.js). It fetches nothing: renderMailboxes fetches what is missing
+function itemsOfCard(mb, state) {
+  return CS ? CS.itemsOf(mb, cardFacts(mb), state) : { items: [], missing: [] }
+}
+// Up to ITEMREFS_MAX ids, then +N. An id whose item is in an index is a link to its card; a closed or unindexed one is plain text.
+// labelOf gives the text of one item (the You node adds the folder when the items are of several projects)
+const ITEMREFS_MAX = 3
+function itemRefs(items, labelOf = (it) => it.id) {
+  const box = el('span', 'itemrefs')
+  items.slice(0, ITEMREFS_MAX).forEach((it, i) => {
+    if (i) box.append(', ')
+    const ref = el('span', 'itemref', labelOf(it))
+    const found = indexedItem(it)
+    if (found) {
+      ref.title = `${it.id}. ${found.item.title} (click to open the item)`
+      ref.classList.add('jump')
+      ref.onclick = (e) => { e.stopPropagation(); openItemDialog(found.ix, found.item) }
+    } else ref.title = `${it.id} is not an open item of an index here`
+    box.append(ref)
+  })
+  if (items.length > ITEMREFS_MAX) box.append(` +${items.length - ITEMREFS_MAX}`)
+  return box
+}
+function indexedItem({ id, project }) {
+  if (!project) return null
+  for (const ix of indexList) {
+    if (projectKey(ix.project) !== projectKey(project)) continue
+    const item = ix.items.find((x) => x.id === id)
+    if (item) return { ix, item }
+  }
+  return null
 }
 function staleHandedHours() { return CS ? CS.staleHandedHours(hubLimits.readRetentionHours) : null }
 // Without the module there is no state (null), the same as for a Hub without a backlog; the card and the badges handle null
@@ -2020,9 +2057,14 @@ function teamModel() {
   for (const m of seen.values()) bySeq.set(m.seq, m)
   for (const [seq, m] of mapMsgCache) if (!bySeq.has(seq)) bySeq.set(seq, m)
   const mailboxes = mailboxList.map((mb) => mailboxModelOf(mb, bySeq))
-  const human = { waiting: 0, stopped: 0, working: false } // 人の側: Needs you の件数、Stopped の数、作業中の信号があるか (全プロジェクト)
+  const human = { waiting: 0, stopped: 0, working: false, items: [] } // 人の側: Needs you の件数、Stopped の数、作業中の信号があるか (全プロジェクト)、Needs you の項目 (C200)
+  const itemSeen = new Set()
   for (const mb of mailboxes) {
     human.waiting += mb.waiting
+    for (const it of mb.waiting ? mb.items : []) {
+      const key = `${projectKey(it.project || '')}\n${it.id}`
+      if (!itemSeen.has(key)) { itemSeen.add(key); human.items.push(it) }
+    }
     if (mb.state && mb.state.key === 'stopped') human.stopped++
     if (mb.signal === 'working') human.working = true
   }
@@ -2076,6 +2118,7 @@ function edgesOf(mb, bySeq) {
 function mailboxModelOf(mb, bySeq) {
   const state = stateOf(mb)
   const humanTurn = humanTurnOf(mb)
+  const about = itemsOfCard(mb, state)
   const b = mb.backlog
   return {
     edges: edgesOf(mb, bySeq),
@@ -2096,6 +2139,8 @@ function mailboxModelOf(mb, bySeq) {
     signal: signalOf(state), // 人の番 (you)・作業中 (working)・静か (idle)
     layers: layersOf(mb), // 溜まりのバッジの 3 層
     humanTurn,
+    items: about.items, // the items the card is about (C200)
+    itemsMissing: about.missing, // the seqs behind them that the page does not hold yet
     target: stateTargetOf(mb, state, humanTurn), // 人の番・Stopped を押したときの飛び先 (C106)
     // タブの件数: 人の番の件数。未接続の相手を待つカードの 1 件を足す (C49)
     waiting: humanTurn.count || (state && state.key === 'you' ? 1 : 0),
@@ -2107,7 +2152,10 @@ function paintState(line) {
   const st = STATES.find((s) => s.key === line.dataset.state)
   const since = line.dataset.since ? Date.parse(line.dataset.since) : NaN
   const age = Number.isNaN(since) ? '' : ` · ${formatAge(Math.max(0, Date.now() - since))}`
-  line.textContent = `${st.label}${line.dataset.guess ? '?' : ''}${line.dataset.detail ? ` (${line.dataset.detail})` : ''}${age}`
+  line.textContent = `${st.label}${line.dataset.guess ? '?' : ''}${line.dataset.detail ? ` (${line.dataset.detail})` : ''}`
+  // Needs you names what it is about (C200). The line is repainted as the age grows, so the items are kept on the node
+  if (line.items && line.items.length) line.append(' · ', itemRefs(line.items))
+  line.append(age)
 }
 // The tooltip sentence of a state (C186): the card's state line and a map node's label show the same one, so a guess or a quiet
 // Working reads the same on both
@@ -2115,8 +2163,9 @@ function stateTitleOf(st) {
   const def = STATES.find((s) => s.key === st.key)
   return def.title + (st.guess ? ' No hook events from this session, so the end of its turn is unknown (docs/usage.md: hooks).' : '') + (st.quiet ? ' Only unread messages so far: not a signal on the card (docs/usage.md).' : '')
 }
-function stateLine(st) {
+function stateLine(st, items) {
   const line = el('div', `state st-${frameClass(st)}`)
+  if (st.key === 'you') line.items = items
   line.dataset.state = st.key
   if (st.since) line.dataset.since = st.since
   if (st.guess) line.dataset.guess = '1'
@@ -2382,6 +2431,7 @@ async function loadIndexes() {
   }
   indexesSettled = true
   refreshProjects()
+  if (mailboxesLoaded) renderMailboxes()
   refreshItemDialog()
 }
 // 索引のプロジェクトはプロジェクトの一覧に入る。選択が変わったら (前回の選択が戻った・外したプロジェクトだった) 絞り込みを掛け直す
@@ -2921,6 +2971,7 @@ function renderMailboxes() {
   const model = teamModel()
   renderElsewhere(model)
   renderBacklog(model)
+  if (historyReady) for (const mb of model.mailboxes) mb.itemsMissing.forEach(fetchOpen)
   const mailboxes = model.mailboxes.filter(visibleCard)
   renderStates(mailboxes)
   const scope = currentProject()
@@ -2956,11 +3007,12 @@ function renderMailboxes() {
     box.dataset.name = mb.name // the card of a Mailbox, found again after a redraw (C145)
     const title = el('div')
     title.append(el('span', `dot${mb.attachment ? ' on' : ''}`), el('span', 'name', mb.name), el('span', `chip c${ci}`, mb.role || mb.name))
+    if (mb.items.length) title.append(itemRefs(mb.items))
     box.append(title)
     const st = mb.state
     if (st) {
       box.classList.add(`st-${frameClass(st)}`)
-      box.append(stateLine(st))
+      box.append(stateLine(st, mb.items))
     }
     // 信号が変わったときだけ 1.5 秒光らせる (C71)。動きを減らす設定では光らせない (枠は残る)
     const flash = flashOf(mb.name, mb.signal)
@@ -3121,6 +3173,13 @@ function mapHumanNode(h, t, move) {
     const label = el('div', 'state st-you', `Needs you ${h.waiting}`)
     if (t) jumpChip(label, () => jumpTo(t), 'Click to find the oldest one in the thread.')
     n.append(label)
+    if (h.items.length) {
+      // two projects can both have a C44: then each id carries its folder
+      const several = new Set(h.items.map((it) => projectKey(it.project || ''))).size > 1
+      const line = el('div', 'meta youitems')
+      line.append(itemRefs(h.items, several ? (it) => `${folderName(it.project || '')} ${it.id}` : undefined))
+      n.append(line)
+    }
   } else if (move) {
     const label = el('div', 'state st-move', 'Your move')
     label.title = 'Every connected session is idle and nothing needs an answer, so the next move is yours (send a request).'
@@ -3279,22 +3338,24 @@ function fillForwardDraft(m, name) {
 }
 // 手元にない開いた request を 1 件ずつ取り直す (Health check と同じ取り方)。失敗・消えたものは再試行しない
 function ensureRequests(edges) {
-  for (const e of edges) {
-    if (e.kind !== 'request' || e.msg || mapFetching.has(e.seq) || mapMissing.has(e.seq) || mapFailed.has(e.seq)) continue
-    mapFetching.add(e.seq)
-    api(`/messages?after=${e.seq - 1}&limit=1`)
-      .then((r) => {
-        const m = (r.messages || []).find((x) => x.seq === e.seq)
-        if (m) mapMsgCache.set(e.seq, m)
-        else mapMissing.add(e.seq) // Hub が返した一覧に、この seq がない = もうない
-      })
-      // 通信・HTTP のエラーは「消えた」ではない。同じ表示の中では取り直さない (描き直しで繰り返さないため)
-      .catch(() => mapFailed.add(e.seq))
-      .finally(() => {
-        mapFetching.delete(e.seq)
-        requestMapRender()
-      })
-  }
+  for (const e of edges) if (e.kind === 'request' && !e.msg) fetchOpen(e.seq)
+}
+// One fetch for both the map's chips and the cards' items (C200), so a seq is asked for once whichever needs it first
+function fetchOpen(seq) {
+  if (mapFetching.has(seq) || mapMissing.has(seq) || mapFailed.has(seq)) return
+  mapFetching.add(seq)
+  api(`/messages?after=${seq - 1}&limit=1`)
+    .then((r) => {
+      const m = (r.messages || []).find((x) => x.seq === seq)
+      if (m) mapMsgCache.set(seq, m)
+      else mapMissing.add(seq) // Hub が返した一覧に、この seq がない = もうない
+    })
+    // 通信・HTTP のエラーは「消えた」ではない。同じ表示の中では取り直さない (描き直しで繰り返さないため)
+    .catch(() => mapFailed.add(seq))
+    .finally(() => {
+      mapFetching.delete(seq)
+      renderMailboxes() // the cards and, when it is shown, the map
+    })
 }
 // 矢印: 送り手のノードから受け手のノードへ。受け手が送り手より左 (役割の並びに逆らう) なら戻り矢印 (点線)。Event は一点鎖線
 function drawMapArrows(canvas, pairs) {

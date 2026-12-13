@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
   BACKGROUND_MAX_MINUTES, EVENT_LABEL, NONE, STALE_HANDED_HOURS, absentTargets, addTally, eventDetailOf, humanTurnOf,
-  itemRequestOf, lastSeenOf, needsOf, outgoingTargets, projectKeyOf, reflectedOf, runningOf, sectionsOf, staleEvent, staleHandedHours, stateOf, summaryOf, toSortOf,
+  itemRequestOf, itemsOf, lastSeenOf, needsOf, outgoingTargets, projectKeyOf, reflectedOf, runningOf, sectionsOf, staleEvent, staleHandedHours, stateOf, summaryOf, toSortOf,
 } from './card-state.js'
 import type { CardContext } from './card-state.js'
 import { normalizeProjectPath } from './types.js'
@@ -787,5 +787,51 @@ describe('projectKeyOf: the same keys as normalizeProjectPath (types.ts, the Hub
     assert.ok(m, 'projectKeyFallback is in public/index.html')
     const fallback = new Function('p', m[1]) as (p: string) => string
     for (const s of samples) assert.equal(fallback(s), projectKeyOf(s), `input ${JSON.stringify(s)}`)
+  })
+})
+
+// C200: which item a card is about, from the meta.item of the Messages behind it
+describe('itemsOf (C200)', () => {
+  const PROJ = 'c:/work/demo'
+  const item = (id: string, project = PROJ) => ({ meta: { item: { id, project } } })
+  const card = (backlog: Record<string, unknown> = {}) => ({ ...mb(backlog), project: 'C:\\work\\demo' })
+  const held = (...seqs: number[]) => ({ count: seqs.length, oldestAt: at(0), seqs })
+  const sentTo = (type: string, id: string, ...seqs: number[]) => ({ count: seqs.length, oldestAt: at(0), to: [{ type, id, count: seqs.length, oldestAt: at(0), seqs, recipients: [] }] })
+  const byss = (messages: Record<number, unknown>) => ctx({ messageOf: (seq: number) => messages[seq] ?? null })
+  const ids = (got: { items: { id: string }[] }) => got.items.map((i) => i.id)
+
+  it('gives the items of the requests owed and sent, the latest first, each once; a request without an item adds none', () => {
+    const got = itemsOf(card({ awaitingReply: held(1, 4), outgoing: sentTo('role', 'deployer', 2, 3) }), byss({ 1: item('C44'), 2: {}, 3: item('C50'), 4: item('C44') }), { key: 'delegated' })
+    assert.deepEqual(got, { items: [{ id: 'C44', project: PROJ }, { id: 'C50', project: PROJ }], missing: [] })
+  })
+
+  it('on Needs you, the report that asks for something names the item, not the other open requests', () => {
+    const report = { body: 'NEEDS ACTION: push', ...item('C44') }
+    const got = itemsOf(card({ awaitingReply: held(1), lastToUser: { seq: 9, ts: at(1) } }), byss({ 1: item('C50'), 9: report }), { key: 'you', detail: 'action' })
+    assert.deepEqual(ids(got), ['C44'])
+  })
+
+  it('on Needs you, a request to the person without an item falls back to the open requests', () => {
+    const got = itemsOf(card({ awaitingReply: held(1), outgoing: sentTo('user', 'browser', 5) }), byss({ 1: item('C44'), 5: {} }), { key: 'you', detail: 'request' })
+    assert.deepEqual(ids(got), ['C44'])
+  })
+
+  it('a report that asks for nothing does not name an item (an answered request leaves the card)', () => {
+    const got = itemsOf(card({ lastToUser: { seq: 9, ts: at(1) } }), byss({ 9: { body: 'RESULT: done', ...item('C44') } }), { key: 'idle' })
+    assert.deepEqual(ids(got), [])
+  })
+
+  it('check inbox names the item of the oldest unread Message', () => {
+    const got = itemsOf(card({ unread: { count: 1, oldestAt: at(0), oldestSeq: 7 } }), byss({ 7: item('C44') }), { key: 'you', detail: 'check inbox' })
+    assert.deepEqual(ids(got), ['C44'])
+  })
+
+  it('leaves out another project’s item and an id of another shape, and lists the seqs it does not hold', () => {
+    const got = itemsOf(card({ awaitingReply: held(1, 2, 3) }), byss({ 1: item('C44', 'c:/work/other'), 2: item('x<y') }), { key: 'working' })
+    assert.deepEqual(got, { items: [], missing: [3] })
+  })
+
+  it('gives nothing for a Hub without a backlog', () => {
+    assert.deepEqual(itemsOf({ name: 'x' }, ctx(), null), { items: [], missing: [] })
   })
 })
