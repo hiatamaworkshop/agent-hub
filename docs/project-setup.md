@@ -70,7 +70,7 @@ Design: docs/design.md §4. Facts and decisions about this item go here.
 - Done: delete the section, leave `- [x] C<n> Title (YYYY-MM-DD, …)` with what was checked. Rejected: `- [-] C<n> Title (rejected YYYY-MM-DD, reason)`.
 - Japanese vocabulary (`状態: 提案`, `#### 完了条件`, `## 予定`) is read the same way.
 
-Source of truth: the top of [roadmap.md](roadmap.md) and `src/shared/roadmap.ts`; reasons in [design.md](design.md) §3.15-3.16. The global skill `roadmap-items` (`~/.claude/skills/`) is the same rules in Japanese, for sessions in other projects.
+Source of truth: the top of [roadmap.md](roadmap.md) and `src/shared/roadmap.ts`; reasons in [design.md](design.md) §3.15-3.16. For sessions in other projects, the author's global skill `roadmap-items` (outside this repository) says when to read them and points to the top of roadmap.md; without it, use the block in §8.
 
 ## 4. Who writes what
 
