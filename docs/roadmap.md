@@ -1183,6 +1183,7 @@ Implemented on 2026-10-26: convert `StopFailure` to `turn.failed` (with the `pay
 - [x] Add a `Paused` state to the UI's card, decided before Working. If the last Event is `turn.failed` (`error: rate_limit`) it is Paused (usage limit), cleared by a later `quota_auto_resume_fired` or `turn.end`. `quota_auto_resume_stale` and `_disabled` are Needs you (Enter is needed, or it will not continue automatically). Add the Events' display names too
 - [x] Tests: the Hub takes in `StopFailure`'s payload as `turn.failed` (in the form of the tests for Event conversion in `src/hub`)
 - [ ] Record in design.md §6 the order of Events when a usage limit is actually hit, and close §6.2-6 (if it did not fire, say so, and propose in the report narrowing Paused to what `quota_auto_resume_*` alone can show)
+  - 2026-12-14: the stop half is recorded and §6.2-6 is closed (§6.1am: `StopFailure` fired as `turn.failed` `rate_limit`). The resume half is still open: the sessions were restarted before a `quota_auto_resume_*` could be seen, so the order and interval up to it are for the next limit
 
 ### C46. Sending document updates as signals to subscribed Mailboxes
 Status: held(until it turns out that the reviewer reading the sources of truth on every request is not enough)
