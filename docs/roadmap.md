@@ -25,6 +25,8 @@ Open items are written as `### C<n>. Title` sections under "Items" at the end (d
 In the order they will be taken up. Only items without a status line and blocked items are listed (titles come from the index). Reordering is a human's decision.
 
 
+- [ ] C201
+
 (Items with a status line are listed under "Items".)
 
 ## P0: One round trip in one session (done 2026-10-16)
@@ -1287,3 +1289,15 @@ Raised 2026-11-25 with C196. If Claude Code registers a channel server that nego
 Status: held(after C11; the shape of `CHANGED` is not declared yet)
 
 Split from C123 on 2026-11-29. A deployer's reply whose `CHANGED` lists `src/` but no `docs/` is a likely case of docs falling behind (design.md §3.12, layer 1). Whether it is read by the Hub (once C11 declares message shapes) or by the leader's checking steps is open.
+
+### C201. Keep the item on a card while its role is not idle, and make it stand out
+
+Raised by the user 2026-12-14 with a screenshot of a traffic-flock team: the leader was on `Needs you` about C46 and no card named it. Every request had been answered, and the report that made it the person's turn (#1597, to `cli`) carried no `meta.item`, so C200 had nothing to derive from. Where C200 did show ids they were small plain text, and the map's role nodes did not show them at all. No Hub change: the Hub already gives `backlog.lastHanded`.
+
+#### Done when
+- [x] On a card whose state is neither `Idle` nor `Offline`, when the open requests and the report behind `Needs you` name no item, the item of the Message last handed to the Mailbox is shown; an `Idle` card gets no item this way.
+- [x] A card in the list and a role node on the map show the ids as filled badges on their own line under the name; when there is one item and an index has it, its title follows on that line, cut with an ellipsis.
+- [x] `card-state.test.ts` covers the last-handed rule, and `ui:check` scenes cover it, the title and the map node.
+- [x] design.md §3.15 and usage.md say the above.
+
+Done 2026-12-14 by the planning session in a worktree; not reviewed. Changed: `src/shared/card-state.js` (`itemsOf`), its test, `public/index.html` (`itemRow`), `tools/dev/ui-check.mjs` (C201 scenes), design.md §3.15, usage.md. No Hub change. Checked: `npm run typecheck` clean; `npm test` 940 pass, 0 fail; `npm run ui:check` 274 ok, 0 NG; `docs:check` 0 errors. Not checked: the look of the badges on a real team.

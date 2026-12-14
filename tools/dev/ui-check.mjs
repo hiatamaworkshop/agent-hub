@@ -2660,8 +2660,8 @@ try {
       for (const b of document.querySelectorAll('#mailboxes .mb')) {
         const name = b.querySelector('.name').textContent
         if (!name.startsWith('c200.')) continue
-        const tag = b.querySelector('.name').parentElement.querySelector('.itemrefs')
-        cards[name] = { tag: tag ? tag.textContent : '', state: (b.querySelector('.state') || {}).textContent || '', link: !!(tag && tag.querySelector('.jump')) }
+        const tag = b.querySelector('.itemrow .itemrefs')
+        cards[name] = { tag: tag ? tag.textContent : '', title: (b.querySelector('.itemrow .itemtitle') || {}).textContent || '', state: (b.querySelector('.state') || {}).textContent || '', link: !!(tag && tag.querySelector('.jump')) }
       }
       return cards
     })()`)
@@ -2672,7 +2672,8 @@ try {
     await end('c200.leader', 's-c2-l')
     await sleep(2500)
     let got = await read()
-    verify('C200: leader の役割タグの横に、持っている依頼の項目が出る (部下に送った依頼に item がなくても)', got['c200.leader']?.tag === 'C44' && got['c200.leader'].link, got)
+    verify('C200: leader の名前の下に、持っている依頼の項目が出る (部下に送った依頼に item がなくても)', got['c200.leader']?.tag === 'C44' && got['c200.leader'].link, got)
+    verify('C201: 項目が 1 つで索引にあれば、題が同じ行に出る', got['c200.leader']?.title === 'C200 の場面の項目', got)
     verify('C200: item のない依頼だけを持つ deployer には出ない', got['c200.deployer']?.tag === '', got)
     await api('POST', '/messages', { kind: 'reply', replyTo: job.id, body: 'CHANGED: …' }, { 'x-hub-attachment': d.attachmentId })
     await end('c200.deployer', 's-c2-d')
@@ -2711,6 +2712,34 @@ try {
     await sleep(2500)
     got = await read()
     verify('C200: 人が返したら、報告の項目はカードから消える', got['c200.leader']?.tag === '', got)
+    // C201: every request is answered and the report carries no item, so the last Message handed to the leader names it. The
+    // deployer was last handed a request with the item too, but is Idle
+    await api('PUT', '/indexes', { project: c2Cwd, source: 'docs/roadmap.md', items: [{ id: 'C44', title: 'C200 の場面の項目', status: 'decided', conditionTexts: [], promise: null, line: 1, conditions: null }] })
+    const plain = await api('POST', '/messages', { kind: 'request', to: { type: 'mailbox', id: 'c200.leader' }, body: 'GOAL: item の指定のない依頼' })
+    await ackAll(l.attachmentId)
+    const sub = await api('POST', '/messages', { kind: 'request', to: { type: 'mailbox', id: 'c200.deployer' }, body: 'GOAL: C44 を実装', meta: { item: { id: 'C44', project: c2Cwd } } }, { 'x-hub-attachment': l.attachmentId })
+    await ackAll(d.attachmentId)
+    // the shim copies the item onto a reply (C77); a reply posted over HTTP has to carry it itself
+    await api('POST', '/messages', { kind: 'reply', replyTo: sub.id, body: 'CHANGED: …', meta: { item: { id: 'C44', project: c2Cwd } } }, { 'x-hub-attachment': d.attachmentId })
+    await end('c200.deployer', 's-c2-d')
+    await ackAll(l.attachmentId)
+    await api('POST', '/messages', { kind: 'reply', replyTo: plain.id, body: 'RESULT: できた\nNEEDS ACTION: push の指示' }, { 'x-hub-attachment': l.attachmentId })
+    await end('c200.leader', 's-c2-l')
+    await sleep(2500)
+    got = await read()
+    verify('C201: 開いた依頼も報告の item もない Needs you のカードは、最後に受け取った Message の項目を出す', got['c200.leader']?.tag === 'C44' && got['c200.leader'].state.startsWith('Needs you (action) · C44 · '), got)
+    verify('C201: Idle の deployer には、最後に受け取った Message の項目を出さない', got['c200.deployer']?.tag === '', got)
+    const node = await evaluate(`(async () => {
+      const was = !$('map').hidden
+      if (!was) $('mapToggle').click()
+      await new Promise((r) => setTimeout(r, 1000))
+      const row = document.querySelector('#map .mapnode[data-name="c200.leader"] .itemrow')
+      const out = row ? { ids: row.querySelector('.itemrefs').textContent, title: (row.querySelector('.itemtitle') || {}).textContent || '', fits: row.scrollWidth <= row.clientWidth } : null
+      if (!was) $('mapToggle').click()
+      return out
+    })()`)
+    verify('C201: 地図の役割ノードの名前の下にも項目と題が出て、行からはみ出さない', !!node && node.ids === 'C44' && node.title === 'C200 の場面の項目' && node.fits, node)
+    await api('DELETE', `/indexes?project=${encodeURIComponent(c2Cwd)}&source=${encodeURIComponent('docs/roadmap.md')}`)
   }
   // 接続しているセッションがひとつもない: Your move は出さない (C127)。すべて切り離してから地図を見る
   for (const mb of (await api('GET', '/mailboxes')).mailboxes) if (mb.attachment) await api('DELETE', `/attachments/${mb.attachment.attachmentId}`)

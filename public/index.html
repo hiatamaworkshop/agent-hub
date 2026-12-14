@@ -96,6 +96,13 @@
   .itemref.jump { cursor: pointer; text-decoration: underline; }
   .itemrefs { margin-left: 6px; }
   .state .itemrefs { margin-left: 0; }
+  /* under the name of a card and of a map node (C201): filled badges, and the title of a single item. The title takes what is left of
+     the line and never widens the node */
+  .itemrow { display: flex; align-items: center; gap: 6px; margin: 3px 0; }
+  .itemrow .itemrefs { display: flex; flex: none; align-items: center; gap: 4px; margin-left: 0; }
+  .itemrow .itemref { font-size: 13px; line-height: 20px; padding: 0 9px; border-radius: 999px; border: 1px solid var(--accent); color: var(--accent); }
+  .itemrow .itemref.jump { background: var(--accent); color: var(--panel); text-decoration: none; }
+  .itemtitle { flex: 1 1 0; width: 0; min-width: 0; font-size: 12px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .mb .doing { font-size: 12px; color: var(--fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .stc { font-size: 11px; font-weight: 600; padding: 0 6px; border-radius: 4px; border: 1px solid currentColor; white-space: nowrap; }
   /* roadmap の項目のカード (design.md §3.15)。1 行で、押すと request の下書きになる */
@@ -1993,10 +2000,10 @@ function itemsOfCard(mb, state) {
 // Up to ITEMREFS_MAX ids, then +N. An id whose item is in an index is a link to its card; a closed or unindexed one is plain text.
 // labelOf gives the text of one item (the You node adds the folder when the items are of several projects)
 const ITEMREFS_MAX = 3
-function itemRefs(items, labelOf = (it) => it.id) {
+function itemRefs(items, labelOf = (it) => it.id, sep = ', ') {
   const box = el('span', 'itemrefs')
   items.slice(0, ITEMREFS_MAX).forEach((it, i) => {
-    if (i) box.append(', ')
+    if (i && sep) box.append(sep)
     const ref = el('span', 'itemref', labelOf(it))
     const found = indexedItem(it)
     if (found) {
@@ -2008,6 +2015,18 @@ function itemRefs(items, labelOf = (it) => it.id) {
   })
   if (items.length > ITEMREFS_MAX) box.append(` +${items.length - ITEMREFS_MAX}`)
   return box
+}
+// The line under a card's name (C201): the ids as badges, and the title when there is one item and an index has it
+function itemRow(items) {
+  const row = el('div', 'itemrow')
+  row.append(itemRefs(items, undefined, ''))
+  const found = items.length === 1 ? indexedItem(items[0]) : null
+  if (found) {
+    const title = el('span', 'itemtitle', found.item.title)
+    title.title = found.item.title
+    row.append(title)
+  }
+  return row
 }
 function indexedItem({ id, project }) {
   if (!project) return null
@@ -3007,8 +3026,8 @@ function renderMailboxes() {
     box.dataset.name = mb.name // the card of a Mailbox, found again after a redraw (C145)
     const title = el('div')
     title.append(el('span', `dot${mb.attachment ? ' on' : ''}`), el('span', 'name', mb.name), el('span', `chip c${ci}`, mb.role || mb.name))
-    if (mb.items.length) title.append(itemRefs(mb.items))
     box.append(title)
+    if (mb.items.length) box.append(itemRow(mb.items))
     const st = mb.state
     if (st) {
       box.classList.add(`st-${frameClass(st)}`)
@@ -3196,6 +3215,7 @@ function mapNodeOf(mb) {
   const head = el('div')
   head.append(el('span', `dot${mb.attachment ? ' on' : ''}`), el('span', 'name', mb.name), el('span', `chip c${ci}`, mb.role || mb.name))
   n.append(head)
+  if (mb.items.length) n.append(itemRow(mb.items))
   if (st) {
     const def = STATES.find((s) => s.key === st.key)
     // C186: a guessed Working reads Working? on the node too, with the card's guess sentence as its tooltip (the same stateTitleOf)

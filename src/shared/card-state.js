@@ -297,7 +297,8 @@ const ITEM_ID = /^C[1-9][0-9]*$/
  * The Messages are the requests still open in the Mailbox (the ones it owes a reply to and the ones it sent). On Needs you, the
  * Messages that make it the person's turn (a request to the person, a report that asks for something, the unread one of `check inbox`)
  * go first: when one of them names an item, only those are given, and otherwise the open requests are. An item of another project is
- * left out. Nothing is remembered: the item leaves the card with the request or the report.
+ * left out. When none of these names an item and the card is neither idle nor offline, the item of the Message last handed to the
+ * Mailbox is given (C201). Nothing is remembered in the page.
  * `missing` lists the seqs the caller does not hold, so it can fetch them.
  * @param {any} mb a Mailbox as the Hub describes it
  * @param {CardContext} ctx
@@ -337,7 +338,14 @@ export function itemsOf(mb, ctx, state) {
     if (items.length) return { items, missing: [...missing] }
   }
   const held = [...((b.awaitingReply && b.awaitingReply.seqs) || []), ...sent.flatMap((/** @type {any} */ a) => a.seqs || [])]
-  return { items: read(held), missing: [...missing] }
+  const items = read(held)
+  // Nothing open names an item (C201): the last Message handed to a card that is not at rest says what it is about. Not while a
+  // Message is still to be fetched, so that an older item does not show first
+  const busy = state && state.key !== 'idle' && state.key !== 'offline'
+  if (!items.length && !missing.size && busy && b.lastHanded && typeof b.lastHanded.seq === 'number') {
+    return { items: read([b.lastHanded.seq]), missing: [...missing] }
+  }
+  return { items, missing: [...missing] }
 }
 
 /** The detail of a Stopped whose request was handed before this Hub started (C142). */

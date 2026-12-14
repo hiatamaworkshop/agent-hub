@@ -831,6 +831,25 @@ describe('itemsOf (C200)', () => {
     assert.deepEqual(got, { items: [], missing: [3] })
   })
 
+  it('with no open item, a card that is not at rest names the item of the Message last handed to it (C201)', () => {
+    const b = card({ lastToUser: { seq: 9, ts: at(1) }, lastHanded: { seq: 5, ts: at(0), open: false } })
+    const messages = byss({ 5: item('C46'), 9: { body: 'NEEDS ACTION: push' } })
+    assert.deepEqual(ids(itemsOf(b, messages, { key: 'you', detail: 'action' })), ['C46'])
+    for (const key of ['working', 'delegated', 'stopped', 'paused']) assert.deepEqual(ids(itemsOf(b, messages, { key })), ['C46'], key)
+  })
+
+  it('an idle or offline card, or one without a state, takes no item from the last Message handed (C201)', () => {
+    const b = card({ lastHanded: { seq: 5, ts: at(0), open: false } })
+    for (const state of [{ key: 'idle' }, { key: 'offline' }, null]) assert.deepEqual(ids(itemsOf(b, byss({ 5: item('C46') }), state)), [])
+  })
+
+  it('an open item wins over the last Message handed, and an open Message still to fetch is waited for (C201)', () => {
+    const b = card({ awaitingReply: held(1), lastHanded: { seq: 5, ts: at(0), open: false } })
+    assert.deepEqual(ids(itemsOf(b, byss({ 1: item('C44'), 5: item('C46') }), { key: 'working' })), ['C44'])
+    assert.deepEqual(itemsOf(b, byss({ 5: item('C46') }), { key: 'working' }), { items: [], missing: [1] })
+    assert.deepEqual(itemsOf(card({ lastHanded: { seq: 5, ts: at(0), open: false } }), byss({}), { key: 'working' }), { items: [], missing: [5] })
+  })
+
   it('gives nothing for a Hub without a backlog', () => {
     assert.deepEqual(itemsOf({ name: 'x' }, ctx(), null), { items: [], missing: [] })
   })
