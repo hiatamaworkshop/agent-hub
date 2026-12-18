@@ -1302,10 +1302,12 @@ Split from C123 on 2026-11-29. A deployer's reply whose `CHANGED` lists `src/` b
 Decided 2026-12-19 (user, on an outside opinion). The split that must hold is implementer ≠ reviewer, not planning session ≠ leader. One item: planning session fixes `Done when` → the user sends it to the deployer from the UI (`user:browser`, already accepted by deployer.md) or the planning session implements → an independent reviewer reviews by target (§3.12) → close on the user's word. The leader runs `RUN:` batches.
 
 #### Done when
-- [ ] design.md §3.15: the one-item path, the leader as `RUN:` runner, and "the implementer never reviews its own change"; ≤ 6 lines
-- [ ] project-setup.md §5: the path without a leader; ≤ 5 lines
-- [ ] deployer.md: on that path the closing request comes from the user; one line, no other rule added
-- [ ] `npm run docs:check` 0 errors
+2026-12-19, done in the planning session: design.md §3.15 "One item without a leader" (one paragraph), project-setup.md §5 (one paragraph after step 6), deployer.md's close line gains "on a request the user sent you directly, the user sends it". `docs:check` 0 errors. Not reviewed yet.
+
+- [x] design.md §3.15: the one-item path, the leader as `RUN:` runner, and "the implementer never reviews its own change"; ≤ 6 lines
+- [x] project-setup.md §5: the path without a leader; ≤ 5 lines
+- [x] deployer.md: on that path the closing request comes from the user; one line, no other rule added
+- [x] `npm run docs:check` 0 errors
 
 ### C203. Count closes made without a review
 

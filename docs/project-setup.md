@@ -92,6 +92,8 @@ A finding or an `OUT OF SCOPE:` line is a candidate. It becomes an item only whe
 5. After the review and its fixes, the leader sends a separate closing request (C102), then reports to you.
 6. You commit (and push) when you say so.
 
+Without a leader (one item; design.md §3.15, C202): send the card's draft to the deployer instead (or implement it in the planning session), ask a reviewer that did not do the work to review it, then send the deployer the closing request yourself. The implementer never reviews its own change. The leader is for `RUN:` batches.
+
 The Mailboxes are named `<folder name>.<role>` (a project in `~/work/ad_masker` gets `ad_masker.leader`). Where no terminal can open tabs, `hub-team --tabs print` prints each role's command so you can run it yourself, in order. Follow from a terminal with `npm run team -- status --project <dir>` (the Mailboxes and the latest report).
 
 ## 6. Where things go
