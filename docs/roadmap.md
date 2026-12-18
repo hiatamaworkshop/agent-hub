@@ -24,6 +24,10 @@ Open items are written as `### C<n>. Title` sections under "Items" at the end (d
 
 In the order they will be taken up. Only items without a status line and blocked items are listed (titles come from the index). Reordering is a human's decision.
 
+- [ ] C202
+- [ ] C203
+- [ ] C204
+- [ ] C205
 
 (Items with a status line are listed under "Items".)
 
@@ -1292,3 +1296,44 @@ Raised 2026-11-25 with C196. If Claude Code registers a channel server that nego
 Status: held(after C11; the shape of `CHANGED` is not declared yet)
 
 Split from C123 on 2026-11-29. A deployer's reply whose `CHANGED` lists `src/` but no `docs/` is a likely case of docs falling behind (design.md §3.12, layer 1). Whether it is read by the Hub (once C11 declares message shapes) or by the leader's checking steps is open.
+
+### C202. One item without a leader
+
+Decided 2026-12-19 (user, on an outside opinion). The split that must hold is implementer ≠ reviewer, not planning session ≠ leader. One item: planning session fixes `Done when` → the user sends it to the deployer from the UI (`user:browser`, already accepted by deployer.md) or the planning session implements → an independent reviewer reviews by target (§3.12) → close on the user's word. The leader runs `RUN:` batches.
+
+#### Done when
+- [ ] design.md §3.15: the one-item path, the leader as `RUN:` runner, and "the implementer never reviews its own change"; ≤ 6 lines
+- [ ] project-setup.md §5: the path without a leader; ≤ 5 lines
+- [ ] deployer.md: on that path the closing request comes from the user; one line, no other rule added
+- [ ] `npm run docs:check` 0 errors
+
+### C203. Count closes made without a review
+
+Decided 2026-12-19. 43 of 171 closed lines say no reviewer read them; nothing counts them, so unreviewed text reads as settled. Marker: `no review` / `no reviewer` in the closed line's trailing group or its `Not checked:` child line; cleared by `reviewed YYYY-MM-DD` in the trailing group. Info only, so a done-when "0 warnings" stays true.
+
+#### Done when
+- [ ] `docs:check --index`: each `closed` entry has `unreviewed: true|false` by the marker above; `reviewed YYYY-MM-DD` gives `false`
+- [ ] `docs:check` prints one line `review debt: <n> (C<a>, …)`; not a warning or error, exit code unchanged
+- [ ] tests in `src/shared/roadmap` cover: trailing group, `Not checked:` line, reviewed later, the Japanese vocabulary (`レビューなし`, `レビュー済み YYYY-MM-DD`)
+- [ ] roadmap.md top rules: one line on the marker; design.md §3.15 mapping table: the two Japanese words; conventions-log.md: one line
+- [ ] `npm test` and `npm run docs:check` pass
+
+### C204. Review the closes made without a review
+Status: blocked(after C203)
+
+Decided 2026-12-19. Batch review by target, like the C86-C98 cloud review (C99-C101). The reviewer returns notes; it does not write the ledger (C96).
+
+#### Done when
+- [ ] a session with no part in the work (cloud or Antigravity) reviews each item `review debt` lists closed on or after 2026-11-21, against the code and docs as they are now
+- [ ] its findings reach the planning session; each is filed as `C<n>`, fixed, or noted in the item's closed record as not taken, with why
+- [ ] each reviewed closed line gains `reviewed YYYY-MM-DD`, and `review debt` drops by that count
+- [ ] `npm run docs:check` 0 errors
+
+### C205. Slim the role files
+
+Decided 2026-12-19. Role files are appended to every team session in every project (design.md §1.2); leader.md (27,116 bytes, ~7k tokens) is read at each leader start. Keep each rule as one imperative line; move reasons and history to `(design.md §x)` pointers; use tables or DCP rows (as `CHANGED` does) where a reader parses fields. Plain English, no vendor-specific wording. This repository's CLAUDE.md is out of scope (it does not reach other projects).
+
+#### Done when
+- [ ] leader.md ≤ 13,500 bytes; deployer.md ≤ 3,400; reviewer.md ≤ 5,000 (from 27,116 / 4,860 / 7,159); sizes before and after in the body
+- [ ] the body lists each rule removed or merged with where it now lives (a design.md § or `dropped: <why>`)
+- [ ] `src/team/agent.ts` still appends the files; `npm test` and `npm run docs:check` pass
