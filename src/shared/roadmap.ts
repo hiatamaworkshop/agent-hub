@@ -41,6 +41,8 @@ export interface ClosedItem {
   date: string | null
   // 却下の行だけ: 日付の後の理由 (`(rejected YYYY-MM-DD, 理由)`)。形が崩れていれば null (C24)
   reason?: string | null
+  // C203: closed with no review (the marker in the trailing group or the record's `Not checked:` line), not yet `reviewed YYYY-MM-DD`. A rejection is false
+  unreviewed: boolean
   line: number
 }
 
@@ -94,6 +96,12 @@ function trailingDatedGroup(line: string): string | null {
   }
   return null
 }
+
+// C203: the review-debt marker and its clearing (English and Japanese vocabulary, design.md §3.15)
+const NO_REVIEW = /\bno review(?:er)?\b|レビューなし/i
+const REVIEWED = /\breviewed \d{4}-\d{2}-\d{2}\b|レビュー済み\s*\d{4}-\d{2}-\d{2}/
+const NOT_CHECKED_LINE = /^\s+[-*]\s+(?:Not checked|未確認)\s*[:：]/
+const CHILD_LINE = /^\s+\S/
 
 const PLAN_HEADING = /^##\s+(?:予定|Plan)\s*$/
 const PLAN_LIST = /^\s*[-*]\s/
@@ -275,6 +283,8 @@ export function parseRoadmap(text: string): RoadmapIndex {
   const { plan, planLines } = readPlan(lines)
   const refs: ItemRef[] = []
   const closed: ClosedItem[] = []
+  // The unreviewed-so-far closed line whose record (its indented child lines) is being read
+  let rec: ClosedItem | null = null
   for (const l of outside) {
     if (planLines.has(l.no)) continue
     const m = REF.exec(l.text)
@@ -282,10 +292,27 @@ export function parseRoadmap(text: string): RoadmapIndex {
     const c = CLOSED.exec(l.text)
     if (c) {
       const mark = c[1] === '-' ? '-' : 'x'
-      closed.push({ id: `C${c[2]}`, mark, date: closedDate(l.text), ...(mark === '-' ? { reason: rejectedReason(l.text) } : {}), line: l.no })
+      const group = trailingDatedGroup(l.text) ?? ''
+      const item: ClosedItem = { id: `C${c[2]}`, mark, date: closedDate(l.text), ...(mark === '-' ? { reason: rejectedReason(l.text) } : {}), unreviewed: false, line: l.no }
+      const reviewed = REVIEWED.test(group)
+      if (mark === 'x' && !reviewed && NO_REVIEW.test(group)) item.unreviewed = true
+      closed.push(item)
+      rec = mark === 'x' && !reviewed ? item : null
+      continue
     }
+    if (!rec || !CHILD_LINE.test(l.text)) {
+      if (l.text.trim() !== '') rec = null
+      continue
+    }
+    if (NOT_CHECKED_LINE.test(l.text) && NO_REVIEW.test(l.text)) rec.unreviewed = true
   }
   return { items, refs, plan, closed }
+}
+
+// C203: the one info line docs:check prints, `review debt: <n> (C<a>, …)`
+export function reviewDebtLine(closed: ClosedItem[]): string {
+  const ids = closed.filter((c) => c.unreviewed).map((c) => c.id)
+  return `review debt: ${ids.length}${ids.length ? ` (${ids.join(', ')})` : ''}`
 }
 
 // 案内の言葉 (C141)。台帳の語彙 (`## 予定`、`状態:`、`#### 完了条件` のどれか) が日本語なら日本語、なければ英語 (C152。以前は `## Plan` の有無だけで決めた)。語彙の読み方は行ごとだが、案内の言葉は台帳ごとに 1 つ

@@ -719,6 +719,8 @@ The request carries the fingerprint of the promise part at the time of sending, 
 | Done-when heading | `#### 完了条件` | `#### Done when` |
 | Plan heading | `## 予定` | `## Plan` |
 | Parentheses of a rejected line | `(却下 YYYY-MM-DD、理由)` | `(rejected YYYY-MM-DD, reason)` |
+| Closed with no review (C203) | `レビューなし` (trailing group or a `未確認:` line) | `no review` / `no reviewer` (trailing group or a `Not checked:` line) |
+| Reviewed later (C203) | `レビュー済み YYYY-MM-DD` | `reviewed YYYY-MM-DD` |
 
 English status words are accepted only in lowercase; `Status: Proposed` or an unknown word is an error, the same as a broken Japanese line (it is read as a status line, so it is not mistaken for decided).
 

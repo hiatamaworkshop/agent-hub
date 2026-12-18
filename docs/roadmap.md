@@ -14,6 +14,7 @@ Open items are written as `### C<n>. Title` sections under "Items" at the end (d
 - The plan list: the ledger has one `## Plan`, listing the items without a status line and the `blocked(after C<n>)` items in the order they will be taken up, as `- [ ] C<n>`. No titles: a title after `C<n>` on a plan line is a warning in `docs:check` (the line is still read as `C<n>`; the title belongs in the item's section). These two kinds are always listed, and nothing else. Blocked items go after the item they wait for. Reordering is a human's decision (design.md §3.15).
 - How states are split: each of the four tiers corresponds to one state. `proposed` is only "awaiting a human's decision". `blocked(after C<n>)` is only for decided items (with done-when conditions) waiting on another item, with `C<n>` in the reason. An undecided item waiting on another is `held(after C<n>)`. Something waiting on an outside event (an update to the official docs, the next time a usage limit is hit and so on) is `held(<condition to resume>)` even if decided, and the reason is not omitted. Something accepted but not to be worked on is not held but rejected, `[-]`.
 - A closed line (`[x] C<n>` / `[-] C<n>`) has the date it was closed (`YYYY-MM-DD`) at the head of the parentheses at the end of the line (e.g. `(2026-10-27, requested by the user)`; for a rejection `(rejected 2026-10-27, reason)`). A date inside the title does not count. The trailing group is ASCII ` (YYYY-MM-DD, …)`; any parentheses inside it are full-width (`（…）`), since the checker reads only an ASCII group with no ASCII parentheses inside (C141). `docs:check` names the fix when a closed line lacks the date or ends in a full-width `）`.
+- Review debt (C203): a closed line whose trailing group, or its record's `Not checked:` line, says `no review` / `no reviewer` counts in `docs:check`'s `review debt: <n>` line (info only). Add `reviewed YYYY-MM-DD` to the trailing group once a session that did no part of the work has reviewed it.
 - When asked about the plan, first check for breakage with `npm run -s docs:check`, then answer from the JSON of `npm run -s docs:check -- docs/roadmap.md --index` and the dates on closed lines. Do not read the whole ledger and reclassify it (the four-tier answer is in the skill `roadmap-items`).
 - The Japanese vocabulary (`状態: 提案 | 保留(…) | ブロック(C<n> の後)`, `#### 完了条件`, `## 予定`, `(却下 YYYY-MM-DD、…)`) is read the same way by the checker and the index (the mapping table is in design.md §3.15). The closed records below, from before 2026-10-29, are in Japanese.
 - Older items and closed records may follow earlier rules; how to read them is in [conventions-log.md](conventions-log.md). A change to these rules adds a line there in the same commit (design.md §3.12).
@@ -1301,9 +1302,9 @@ Split from C123 on 2026-11-29. A deployer's reply whose `CHANGED` lists `src/` b
 
 Decided 2026-12-19 (user, on an outside opinion). The split that must hold is implementer ≠ reviewer, not planning session ≠ leader. One item: planning session fixes `Done when` → the user sends it to the deployer from the UI (`user:browser`, already accepted by deployer.md) or the planning session implements → an independent reviewer reviews by target (§3.12) → close on the user's word. The leader runs `RUN:` batches.
 
-#### Done when
 2026-12-19, done in the planning session: design.md §3.15 "One item without a leader" (one paragraph), project-setup.md §5 (one paragraph after step 6), deployer.md's close line gains "on a request the user sent you directly, the user sends it". `docs:check` 0 errors. Not reviewed yet.
 
+#### Done when
 - [x] design.md §3.15: the one-item path, the leader as `RUN:` runner, and "the implementer never reviews its own change"; ≤ 6 lines
 - [x] project-setup.md §5: the path without a leader; ≤ 5 lines
 - [x] deployer.md: on that path the closing request comes from the user; one line, no other rule added
@@ -1313,12 +1314,14 @@ Decided 2026-12-19 (user, on an outside opinion). The split that must hold is im
 
 Decided 2026-12-19. 43 of 171 closed lines say no reviewer read them; nothing counts them, so unreviewed text reads as settled. Marker: `no review` / `no reviewer` in the closed line's trailing group or its `Not checked:` child line; cleared by `reviewed YYYY-MM-DD` in the trailing group. Info only, so a done-when "0 warnings" stays true.
 
+2026-12-19, done in the planning session: `parseRoadmap` sets `unreviewed` (`src/shared/roadmap.ts`), `reviewDebtLine` makes the line `docs:check` prints after the summary (`src/docs-check/main.ts`). The Hub's `closed` schema drops the extra key (protocol.md §3: other keys are discarded), so the UI does not show it. On this ledger: `review debt: 30`; the 43 counted when filing included body lines and repeats. `npm test` 941/941, `docs:check` 0 errors. Not reviewed yet.
+
 #### Done when
-- [ ] `docs:check --index`: each `closed` entry has `unreviewed: true|false` by the marker above; `reviewed YYYY-MM-DD` gives `false`
-- [ ] `docs:check` prints one line `review debt: <n> (C<a>, …)`; not a warning or error, exit code unchanged
-- [ ] tests in `src/shared/roadmap` cover: trailing group, `Not checked:` line, reviewed later, the Japanese vocabulary (`レビューなし`, `レビュー済み YYYY-MM-DD`)
-- [ ] roadmap.md top rules: one line on the marker; design.md §3.15 mapping table: the two Japanese words; conventions-log.md: one line
-- [ ] `npm test` and `npm run docs:check` pass
+- [x] `docs:check --index`: each `closed` entry has `unreviewed: true|false` by the marker above; `reviewed YYYY-MM-DD` gives `false`
+- [x] `docs:check` prints one line `review debt: <n> (C<a>, …)`; not a warning or error, exit code unchanged
+- [x] tests in `src/shared/roadmap` cover: trailing group, `Not checked:` line, reviewed later, the Japanese vocabulary (`レビューなし`, `レビュー済み YYYY-MM-DD`)
+- [x] roadmap.md top rules: one line on the marker; design.md §3.15 mapping table: the two Japanese words; conventions-log.md: one line
+- [x] `npm test` and `npm run docs:check` pass
 
 ### C204. Review the closes made without a review
 Status: blocked(after C203)

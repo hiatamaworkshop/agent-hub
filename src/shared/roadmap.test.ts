@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { describe, it } from 'node:test'
-import { checkRoadmap, parseRoadmap, promiseFingerprint } from './roadmap.js'
+import { checkRoadmap, parseRoadmap, promiseFingerprint, reviewDebtLine } from './roadmap.js'
 
 const sample = [
   '# ロードマップ',
@@ -82,12 +82,40 @@ describe('parseRoadmap', () => {
       { id: 'C1', line: 3 },
     ])
     assert.deepEqual(idx.closed, [
-      { id: 'C1', mark: 'x', date: '2026-10-16', line: 6 },
-      { id: 'C5', mark: '-', date: '2026-10-17', reason: null, line: 7 },
-      { id: 'C6', mark: 'x', date: null, line: 8 },
+      { id: 'C1', mark: 'x', date: '2026-10-16', unreviewed: false, line: 6 },
+      { id: 'C5', mark: '-', date: '2026-10-17', reason: null, unreviewed: false, line: 7 },
+      { id: 'C6', mark: 'x', date: null, unreviewed: false, line: 8 },
     ])
     assert.deepEqual(idx.refs.map((r) => r.line), [6, 8], '予定の行 (2・3 行目) は参照に入れない')
     assert.equal(parseRoadmap('### C1. a').plan, null)
+  })
+
+  it('C203: unreviewed from the trailing group or the Not checked line; reviewed later clears it; rejections are false', () => {
+    const text = [
+      '- [x] C1 a (2026-11-29, closed on the user\'s word; no reviewer connected)',
+      '- [x] C2 b (2026-11-29, closed on the user\'s word)',
+      '  - Checked: tests.',
+      '',
+      '  - Not checked: no reviewer read it.',
+      '- [x] C3 c (2026-11-29, closed after the review)',
+      '  - Checked: the reviewer had no review findings in Checked.',
+      '- [x] C4 d (2026-11-29, no review; reviewed 2026-12-20)',
+      '  - Not checked: no review.',
+      '- [-] C5 e (rejected 2026-11-29, no review needed)',
+      'Body text: no reviewer here.',
+      '  - Not checked: no review (belongs to no closed line).',
+      '- [x] C6 f (2026-10-20、ユーザー、レビューなし)',
+      '- [x] C7 g (2026-10-20、ユーザー)',
+      '  - 未確認: レビューなし。',
+      '- [x] C8 h (2026-10-20、レビューなし、レビュー済み 2026-12-20)',
+    ].join('\n')
+    const closed = parseRoadmap(text).closed
+    assert.deepEqual(
+      closed.map((c) => [c.id, c.unreviewed]),
+      [['C1', true], ['C2', true], ['C3', false], ['C4', false], ['C5', false], ['C6', true], ['C7', true], ['C8', false]],
+    )
+    assert.equal(reviewDebtLine(closed), 'review debt: 4 (C1, C2, C6, C7)')
+    assert.equal(reviewDebtLine([]), 'review debt: 0')
   })
 
   it('閉じた日は行末の括弧の先頭。題の中の日付は数えない (C25 の形)', () => {

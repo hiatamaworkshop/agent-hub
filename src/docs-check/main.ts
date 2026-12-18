@@ -5,7 +5,7 @@
 //   --index: 検査の代わりに項目の索引を JSON で出す
 import { readFileSync } from 'node:fs'
 import { relative, resolve } from 'node:path'
-import { parseRoadmap } from '../shared/roadmap.js'
+import { parseRoadmap, reviewDebtLine } from '../shared/roadmap.js'
 import { isOwnLedger, ledgerFindings, REPO_ROOT } from './findings.js'
 
 const args = process.argv.slice(2)
@@ -27,7 +27,9 @@ if (indexOnly) {
   const problems = [...roadmap, ...repo.map((p) => ({ ...p, file: relative(base, resolve(REPO_ROOT, p.file)).replace(/\\/g, '/') }))]
   for (const p of problems) console.log(`${p.file}:${p.line}: ${p.level}: ${p.message}`)
   const errors = problems.filter((p) => p.level === 'error').length
-  const { items } = parseRoadmap(text)
+  const { items, closed } = parseRoadmap(text)
   console.log(`${items.length} items, ${errors} errors, ${problems.length - errors} warnings${ownLedger ? ' (with the checks of agent-hub\'s own docs)' : ''}`)
+  // C203: info only, not a finding, so the exit code and the warning count stay as they are
+  console.log(reviewDebtLine(closed))
   if (errors > 0) process.exitCode = 1
 }
