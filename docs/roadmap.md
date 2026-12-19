@@ -25,7 +25,7 @@ Open items are written as `### C<n>. Title` sections under "Items" at the end (d
 
 In the order they will be taken up. Only items without a status line and blocked items are listed (titles come from the index). Reordering is a human's decision.
 
-- [ ] C204
+(none)
 
 (Items with a status line are listed under "Items".)
 
@@ -710,6 +710,12 @@ In the order they will be taken up. Only items without a status line and blocked
   - Checked: `npm test` 883 pass, 0 fail (3 of 4 runs; one run failed one assertion, not identified, the change being docs and a probe only); `docs:check` 0 errors.
   - Not checked: the escape, `meta` and question cases on `2026-07-28` (nothing delivered to look at); no reviewer read it.
   - Review (C204 batch 3, 2026-12-19): a session with no part in the work read the item against main @ `0ee90eb`; done-when met, no finding. Pre-existing note, fixed: docs/proofs.md D17 still listed a real client other than Claude Code as left out, though §6.1ai (Antigravity) shows the shim choosing the `inbox()` path by the name; the row now cites it.
+- [x] C204 Review the closes made without a review (2026-12-19, closed on the user's word after the review)
+  - Found/decided: filed 2026-12-19 with C203; batch review by target, as C99-C101. Sent in four batches by area so each request stayed short.
+  - Review: a session with no part in the work, four batches against main @ `0ee90eb` (C200, C201, C91, C193; C22, C23, C136; C195, C185, C194, C196; C179, C182, C199). One finding: design.md §1.2 drift after C202 and C205 (fixed, `5cd91fd`). Notes: C200's `fetchOpen` retry and C201's `missing` boundary not taken, with why in their records; proofs.md D17 now cites §6.1ai (`fe9dd85`).
+  - Changed: the 14 closed lines gained `reviewed 2026-12-19` and a Review line; design.md §1.2; docs/proofs.md D17. Commits `273186e`, `5cd91fd`, `fe9dd85`, `9175fba`.
+  - Checked: `review debt` 28 → 14 (by the 14 reviewed); `docs:check` 0 errors, 0 warnings.
+  - Not checked: the §1.2 and D17 fixes were not re-reviewed. Left out of scope: the 14 closes before 2026-11-21 still in `review debt`.
 - [x] C205 Slim the role files (2026-12-19, closed after the review)
   - Found/decided: filed 2026-12-19 from an outside opinion: role files reach every team session in every project, and leader.md alone was ~7k tokens. Done in the planning session.
   - Changed: `tools/dev/roles/leader.md` 27,116 → 13,496 bytes, `deployer.md` 4,920 → 2,820, `reviewer.md` 7,159 → 4,165; design.md §1.2's quotation of deployer.md. Rules kept one per line; reasons moved to pointers; headings cited by docs kept. Commit `4eafacb`, then the review notes.
@@ -1326,13 +1332,3 @@ Raised 2026-11-25 with C196. If Claude Code registers a channel server that nego
 Status: held(after C11; the shape of `CHANGED` is not declared yet)
 
 Split from C123 on 2026-11-29. A deployer's reply whose `CHANGED` lists `src/` but no `docs/` is a likely case of docs falling behind (design.md §3.12, layer 1). Whether it is read by the Hub (once C11 declares message shapes) or by the leader's checking steps is open.
-
-### C204. Review the closes made without a review
-
-Decided 2026-12-19. Batch review by target, like the C86-C98 cloud review (C99-C101). The reviewer returns notes; it does not write the ledger (C96).
-
-#### Done when
-- [ ] a session with no part in the work (cloud or Antigravity) reviews each item `review debt` lists closed on or after 2026-11-21, against the code and docs as they are now
-- [ ] its findings reach the planning session; each is filed as `C<n>`, fixed, or noted in the item's closed record as not taken, with why
-- [ ] each reviewed closed line gains `reviewed YYYY-MM-DD`, and `review debt` drops by that count
-- [ ] `npm run docs:check` 0 errors
