@@ -1322,7 +1322,14 @@ Decided 2026-12-19. Batch review by target, like the C86-C98 cloud review (C99-C
 
 Decided 2026-12-19. Role files are appended to every team session in every project (design.md §1.2); leader.md (27,116 bytes, ~7k tokens) is read at each leader start. Keep each rule as one imperative line; move reasons and history to `(design.md §x)` pointers; use tables or DCP rows (as `CHANGED` does) where a reader parses fields. Plain English, no vendor-specific wording. This repository's CLAUDE.md is out of scope (it does not reach other projects).
 
+2026-12-19, done in the planning session. Sizes (bytes) before → after: leader.md 27,116 → 13,496; deployer.md 4,920 (4,860 before C202) → 2,820; reviewer.md 7,159 → 4,165. Rules are kept as lines; headings that docs cite are kept ("Commitments", "Runs", "Messages during a run", "Finding things in the docs", "When the other side is not connected", "Requests to the reviewer", "Reply format"). design.md §1.2's quotation of deployer.md follows the new wording; the §6 record at design.md "The fix" keeps the old quotation as history.
+
+Removed or merged (where it lives now):
+- leader: why the UI colors headings → design.md §3.15 (headings at line start); why defaults are recorded and why done-when points never default → design.md §3.15; "every DONE WHEN line is a promise" → deployer.md, roadmap.md top; "the section stays until the reviewer reads it" → roadmap.md top (C102); why not to reinterpret wording → design.md §3.15; "the reviewer gets no stretch of conversation" → design.md §3.12; pre-C146 shim and the rebuild hint → C146's closed record; "a later session is handed the withdrawal" → usage.md "When the other side is not connected"; "the stop takes effect when you next read messages" → design.md §3.15 (C153 paragraph); why a second reply closes `RUN:` → protocol.md §2 (C157); "no mid-run message left awaiting" (reason) → dropped: the rule is kept; "one line on a long check is fine" → dropped: a permission, not a rule; `user:browser` / `user:cli` line → merged into Flow 1; the not-started reasons in the last report → merged into "Runs" membership; "Fetching an open request again: C129" → dropped: C129 is closed.
+- reviewer: "fixing is the deployer's job" / "only fixes under FINDINGS" → merged into "never edit"; "a proposal is not a promise until approved" → leader.md "PROPOSED CONDITIONS"; kinds' destinations → kept, shortened; the from_role rule → kept.
+- deployer: the second `CHANGED` example row → dropped: one example suffices; "the team stops if you only write in the terminal" → "terminal text reaches no one"; "the leader takes the reading to the human" → leader.md "Roadmap items"; "the reviewer reads the section" (why not to close early) → roadmap.md top (C102); the from_role rule → merged into Flow 1 and Commitments.
+
 #### Done when
-- [ ] leader.md ≤ 13,500 bytes; deployer.md ≤ 3,400; reviewer.md ≤ 5,000 (from 27,116 / 4,860 / 7,159); sizes before and after in the body
-- [ ] the body lists each rule removed or merged with where it now lives (a design.md § or `dropped: <why>`)
-- [ ] `src/team/agent.ts` still appends the files; `npm test` and `npm run docs:check` pass
+- [x] leader.md ≤ 13,500 bytes; deployer.md ≤ 3,400; reviewer.md ≤ 5,000 (from 27,116 / 4,860 / 7,159); sizes before and after in the body
+- [x] the body lists each rule removed or merged with where it now lives (a design.md § or `dropped: <why>`)
+- [x] `src/team/agent.ts` still appends the files; `npm test` and `npm run docs:check` pass
