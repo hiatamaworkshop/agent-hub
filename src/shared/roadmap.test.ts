@@ -108,13 +108,14 @@ describe('parseRoadmap', () => {
       '- [x] C7 g (2026-10-20、ユーザー)',
       '  - 未確認: レビューなし。',
       '- [x] C8 h (2026-10-20、レビューなし、レビュー済み 2026-12-20)',
+      '- [x] C9 i (2026-11-02, closed by the user without a review)',
     ].join('\n')
     const closed = parseRoadmap(text).closed
     assert.deepEqual(
       closed.map((c) => [c.id, c.unreviewed]),
-      [['C1', true], ['C2', true], ['C3', false], ['C4', false], ['C5', false], ['C6', true], ['C7', true], ['C8', false]],
+      [['C1', true], ['C2', true], ['C3', false], ['C4', false], ['C5', false], ['C6', true], ['C7', true], ['C8', false], ['C9', true]],
     )
-    assert.equal(reviewDebtLine(closed), 'review debt: 4 (C1, C2, C6, C7)')
+    assert.equal(reviewDebtLine(closed), 'review debt: 5 (C1, C2, C6, C7, C9)')
     assert.equal(reviewDebtLine([]), 'review debt: 0')
   })
 

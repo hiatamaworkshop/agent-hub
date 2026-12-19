@@ -14,7 +14,7 @@ Open items are written as `### C<n>. Title` sections under "Items" at the end (d
 - The plan list: the ledger has one `## Plan`, listing the items without a status line and the `blocked(after C<n>)` items in the order they will be taken up, as `- [ ] C<n>`. No titles: a title after `C<n>` on a plan line is a warning in `docs:check` (the line is still read as `C<n>`; the title belongs in the item's section). These two kinds are always listed, and nothing else. Blocked items go after the item they wait for. Reordering is a human's decision (design.md §3.15).
 - How states are split: each of the four tiers corresponds to one state. `proposed` is only "awaiting a human's decision". `blocked(after C<n>)` is only for decided items (with done-when conditions) waiting on another item, with `C<n>` in the reason. An undecided item waiting on another is `held(after C<n>)`. Something waiting on an outside event (an update to the official docs, the next time a usage limit is hit and so on) is `held(<condition to resume>)` even if decided, and the reason is not omitted. Something accepted but not to be worked on is not held but rejected, `[-]`.
 - A closed line (`[x] C<n>` / `[-] C<n>`) has the date it was closed (`YYYY-MM-DD`) at the head of the parentheses at the end of the line (e.g. `(2026-10-27, requested by the user)`; for a rejection `(rejected 2026-10-27, reason)`). A date inside the title does not count. The trailing group is ASCII ` (YYYY-MM-DD, …)`; any parentheses inside it are full-width (`（…）`), since the checker reads only an ASCII group with no ASCII parentheses inside (C141). `docs:check` names the fix when a closed line lacks the date or ends in a full-width `）`.
-- Review debt (C203): a closed line whose trailing group, or its record's `Not checked:` line, says `no review` / `no reviewer` counts in `docs:check`'s `review debt: <n>` line (info only). Add `reviewed YYYY-MM-DD` to the trailing group once a session that did no part of the work has reviewed it.
+- Review debt (C203): a closed line whose trailing group, or its record's `Not checked:` line, says `no review` / `no reviewer` / `without a review` counts in `docs:check`'s `review debt: <n>` line (info only). Add `reviewed YYYY-MM-DD` to the trailing group once a session that did no part of the work has reviewed it.
 - When asked about the plan, first check for breakage with `npm run -s docs:check`, then answer from the JSON of `npm run -s docs:check -- docs/roadmap.md --index` and the dates on closed lines. Do not read the whole ledger and reclassify it (the four-tier answer is in the skill `roadmap-items`).
 - The Japanese vocabulary (`状態: 提案 | 保留(…) | ブロック(C<n> の後)`, `#### 完了条件`, `## 予定`, `(却下 YYYY-MM-DD、…)`) is read the same way by the checker and the index (the mapping table is in design.md §3.15). The closed records below, from before 2026-10-29, are in Japanese.
 - Older items and closed records may follow earlier rules; how to read them is in [conventions-log.md](conventions-log.md). A change to these rules adds a line there in the same commit (design.md §3.12).
@@ -25,8 +25,6 @@ Open items are written as `### C<n>. Title` sections under "Items" at the end (d
 
 In the order they will be taken up. Only items without a status line and blocked items are listed (titles come from the index). Reordering is a human's decision.
 
-- [ ] C202
-- [ ] C203
 - [ ] C204
 - [ ] C205
 
@@ -697,7 +695,7 @@ In the order they will be taken up. Only items without a status line and blocked
   - Decided: all five candidates, in the order the planning session chose (the user left the order to it): C169 the map from promise to proof (it shows the gaps the others fill), C170 and C171 property tests (the largest gap; the pure function first, where the tool is decided), C172 what to check again after a Claude Code update, C173 coverage, C174 `ui:check` in CI.
   - Corrected while filing: the first record said nothing checks again after a Claude Code update. A start does warn about a newer version (C85); what is missing is what to check and where "last verified" comes from (C172).
   - Read for the record, not run: `package.json`, `.github/workflows/ci.yml`, `tools/dev/roles/reviewer.md`, design.md §1.2 and §3.12, protocol.md §4, the list of test files. A decision only; no code changed and no reviewer read it.
-- [x] C169 A standing map from each promise of the Hub to what proves it (2026-11-17, closed on the user's word without a review)
+- [x] C169 A standing map from each promise of the Hub to what proves it (2026-11-17, closed on the user's word without a review; reviewed 2026-11-19 by the team reviewer, Message #667 （C178）)
   - Decided 2026-11-15 (from C168). Done 2026-11-16 in the planning session, without a team. Commit `0f80afa`; rows added since by C170, C171 and C172.
   - Changed: docs/proofs.md (D1-D22 for protocol.md §4, S1-S23 for the card states, each with its proof or `none` and what it leaves out), `checkProofs` in `src/docs-check/repo.ts` (a warning for a named file that does not exist) with tests, CLAUDE.md (the map's line; "Updating the docs" says when a row changes), design.md §1.2 (the incidents row points to the map; Status stays Partly) and §3.12.
   - Checked: `npm test` 757 pass; `docs:check` 0 errors; the 71 quoted test names matched against the test files by a throwaway script. Done-when wording not changed.
@@ -711,6 +709,18 @@ In the order they will be taken up. Only items without a status line and blocked
   - Changed: design.md §5, §6.1b, §6.1al, §6.3 (B1, B3), §7; docs/proofs.md D17; CLAUDE.md map; `tools/probe/v2/` (its own `package.json`) and `tools/probe/README.md`. Commit `9de0b01`. C197 held until a release delivers.
   - Checked: `npm test` 883 pass, 0 fail (3 of 4 runs; one run failed one assertion, not identified, the change being docs and a probe only); `docs:check` 0 errors.
   - Not checked: the escape, `meta` and question cases on `2026-07-28` (nothing delivered to look at); no reviewer read it.
+- [x] C203 Count closes made without a review (2026-12-19, closed after the review)
+  - Found/decided: filed 2026-12-19 from an outside opinion: closes with no independent review read as settled and nothing counted them. Done in the planning session at the user's request.
+  - Changed: `src/shared/roadmap.ts` (`unreviewed` on closed entries, `reviewDebtLine`), `src/docs-check/main.ts` (the `review debt:` line), `src/shared/roadmap.test.ts`; roadmap.md top rules, design.md §3.15 mapping table, conventions-log.md. Commit `d5c2a0b`, then the review fix.
+  - Review: Antigravity as reviewer (2026-12-19, `2fc472f..d5c2a0b`): done-when lines met as written; one finding: `without a review` in trailing groups was missed (C114, C115, C116, C118, C182, C185). Fixed: the marker gains `without a review`, with a test. Also noted: C169-C176 were reviewed 2026-11-19 (Message #667, C178's record); their lines now say `reviewed 2026-11-19`.
+  - Checked: `npm test` 941/941 pass; `docs:check` 0 errors; `review debt: 28` on this ledger.
+  - Not checked: the Hub drops `unreviewed` (its `closed` schema), so the UI does not show it; the reviewer did not re-read the fix.
+- [x] C202 One item without a leader (2026-12-19, closed after the review)
+  - Found/decided: filed 2026-12-19 from an outside opinion: the split that must hold is implementer ≠ reviewer, not planning session ≠ leader. Done in the planning session.
+  - Changed: design.md §3.15 ("One item without a leader"), project-setup.md §5, `tools/dev/roles/deployer.md` (who sends the closing request). Commit `e43591b`.
+  - Review: Antigravity as reviewer (2026-12-19): done-when lines met as written; noted design.md's "the session that changed the code" was narrower than project-setup.md's "its own change"; reworded to "its own change, code or docs".
+  - Checked: `docs:check` 0 errors.
+  - Not checked: the path has not been run with a real deployer.
 - [x] C201 Keep the item on a card while its role is not idle, and make it stand out (2026-12-14, closed on the user's word; no reviewer connected)
   - Found/decided: raised 2026-12-14 from traffic-flock: the leader was on `Needs you` about C46 and no card named it, because every request was answered and the report (to `cli`) carried no `meta.item`. The ids C200 showed were small plain text, and the map's role nodes showed none. Implemented by the planning session at the user's request.
   - Changed: `src/shared/card-state.js` (`itemsOf`: the item of `backlog.lastHanded` for a card neither `Idle` nor `Offline`), `src/shared/card-state.test.ts`, `public/index.html` (`itemRow`: badges and title under the name, on the list card and the map node), `tools/dev/ui-check.mjs` (C201 scenes), design.md §3.15, usage.md. No Hub change. Commit `f7521b9`.
@@ -855,36 +865,36 @@ In the order they will be taken up. Only items without a status line and blocked
   - Hand check (the user, with the planning session, on the Antigravity App and a running Hub): `session.start` and `turn.end` arrived as `antigravity` Events with the model `gemini-4-neon-high`; the card showed that model under the name, and Idle at the turn end; the empty `Stop` stdout let the agent stop. The hooks ran through a local wrapper that supplied `HUB_TOKEN` and `HUB_MAILBOX`.
   - Not checked: whether the App passes its own environment (with `HUB_TOKEN`) to its hooks. The hook run used a wrapper that set it, so the setup in usage.md is not confirmed (C189).
   - Follow-ups: C189 (whether the App passes its environment to its hooks; filed, `Status: proposed`). Not in the plan, since it has a status line.
-- [x] C170 Property-based tests for the card state derivation (2026-11-17, closed on the user's word without a review)
+- [x] C170 Property-based tests for the card state derivation (2026-11-17, closed on the user's word without a review; reviewed 2026-11-19 by the team reviewer, Message #667 （C178）)
   - Decided 2026-11-15 (from C168). Done 2026-11-17 in the planning session, without a team; `fast-check` 4.10.2 installed by the user. Commit `0e145ec`.
   - Changed: `src/shared/card-state.property.test.ts` (three properties over the Mailbox shapes the Hub has sent over time), design.md §5 (the tool, and the pattern C171 followed), usage.md "Development" (replaying with `FC_SEED` / `FC_PATH`), docs/proofs.md S2, S3, S18, S19.
   - Checked: the generator's spread measured with `fc.statistics` and weighted; the derivation broken three ways, each caught by its property only; a replay by seed and path. 1,000 cases per property in `npm test`, once 100,000; no failure, so no finding. `npm test` 763 pass, `ui:check` 212 ok, `docs:check` 0 errors. Done-when wording not changed.
   - Not checked: no reviewer read it; a backlog with `unread` or `awaitingReply` missing is not generated (no Hub sent one).
-- [x] C172 Say what to check again when Claude Code is newer than the verified version (2026-11-17, closed on the user's word without a review)
+- [x] C172 Say what to check again when Claude Code is newer than the verified version (2026-11-17, closed on the user's word without a review; reviewed 2026-11-19 by the team reviewer, Message #667 （C178）)
   - Decided 2026-11-15 (from C168). Done 2026-11-16 in the planning session, without a team; the run on 2026-11-17 by the user at the terminal. Commits `7f5ff19`, `457f544` (usage.md caught up), `f2a4dcb` (the run).
   - Changed: design.md §6.3 (B1-B9: the behaviours delivery depends on, with the step that checks each again, and "Runs of this list"), `src/team/startlog.ts` (`lastVerified` reads the runs, not §6.1 headings; with no run recorded every version warns; the warning points to §6.3) with tests, usage.md "Start warnings", `tools/probe/delivery-report.mjs` (reads the probe log against the list), `tools/probe/README.md`.
   - Checked: the run of 2026-11-17 on Claude Code 2.1.326 / Windows 11, all nine as recorded (the first record of a notification during a permission wait); the warning is quiet for 2.1.326 and names the run for 2.1.327. `npm test` 764 pass, `docs:check` 0 errors. Done-when wording not changed.
   - Not checked: no reviewer read it; B9's `SessionStart` with `source: "clear"` did not reach the probe (an http hook), only the `session_id` change; no run on Linux or a Mac.
-- [x] C171 Property-based tests for delivery and Attachments (2026-11-17, closed on the user's word without a review)
+- [x] C171 Property-based tests for delivery and Attachments (2026-11-17, closed on the user's word without a review; reviewed 2026-11-19 by the team reviewer, Message #667 （C178）)
   - Decided 2026-11-15 (from C168). Done 2026-11-17 in the planning session, without a team. Commit `ca3610b`.
   - Changed: `src/hub/delivery.property.test.ts` (the real `Hub` and `Store` in memory, clock injected, lease timers mocked; three Mailboxes; a model kept beside the Hub), docs/proofs.md (D1, D3, D7, D9, D10, D18, D20, D21 and the takeover paragraph name the test; D7 no longer reads `none`).
   - Checked: 300 sequences in `npm test` (about 37 steps each, under a second); once 10,000 sequences in 6 seconds, no failure besides the finding. `hub.ts` broken four ways (an `inbox` ack jumping the gap, a channel ack confirming, a takeover leaving the old Attachment live, a lease expiry dropping unread), each caught and shrunk to 2-5 steps. `npm test` 764 pass, `docs:check` 0 errors.
   - Done-when line 2 (`received ≤ cursor ≤ the Mailbox's last seq`) is checked under the reading "the Hub's last seq", because `cursor` passes the last Message addressed to the Mailbox by design (`Hub.inbox`, protocol.md §3). The user closed the item knowing this; the wording is not changed.
   - Finding: an attach that abandons unread also counts earlier handed, unconfirmed Messages as confirmed. Filed as C175 (proposed); docs/proofs.md D10 records it.
   - Not checked: no reviewer read it; the shim's transport (Channels returns no ack; design.md §6) and the HTTP layer are out of scope.
-- [x] C173 Measure what the tests cover (2026-11-17, closed on the user's word without a review)
+- [x] C173 Measure what the tests cover (2026-11-17, closed on the user's word without a review; reviewed 2026-11-19 by the team reviewer, Message #667 （C178）)
   - Decided 2026-11-15 (from C168). Done 2026-11-16 to 17 in the planning session, without a team. Commit `2819f5c`.
   - Changed: `npm run test:coverage` (`tools/dev/coverage.mjs`, with `tools/dev/ts-resolve.mjs` and `src/test-child.ts`), `.github/workflows/ci.yml` (a step after `docs:check`; the table also goes to the job summary), `erasableSyntaxOnly` in `tsconfig.json` with parameter properties rewritten as fields in nine classes, design.md §5, usage.md "Development", README "Status".
   - Found while measuring (design.md §5): Node's coverage through tsx names the wrong lines, so the run uses Node's own type stripping; with child processes measured the figures changed between runs (`roadmap.ts` 54% and 99.77%), so children are left out.
   - First figures (2026-11-17, Windows 11, Node 26.13.1, the same in three runs): lines 91.91%, branches 92.06%; lowest branch coverage under `src/hub/`: `files.ts` 91.75%, `settings.ts`, `app.ts`, `store.ts`, `log.ts`; under `src/shared/`: `language.ts` 76.92%, `card-state.js` 86.47%, `env-override.ts`, `ledger.ts`, `open-requests.js`.
   - Checked on GitHub: run 43996972479 (https://github.com/hiatamaworkshop/agent-hub/actions/runs/43996972479), green on `windows-latest` and `ubuntu-latest`; both logs print the table (764 tests pass; lines 91.91%, branches 92.63%). By then C170's property tests had raised `card-state.js` to 98.08% of its branches. Done-when wording not changed.
   - Not checked: no reviewer read it; the job summary page was not opened (the step writes it; tried locally with the variable pointed at a file).
-- [x] C174 Run `ui:check` in CI (2026-11-17, closed on the user's word without a review)
+- [x] C174 Run `ui:check` in CI (2026-11-17, closed on the user's word without a review; reviewed 2026-11-19 by the team reviewer, Message #667 （C178）)
   - Decided 2026-11-15 (from C168; reverses the 2026-11-10 decision in C148's record). Done 2026-11-17 in the planning session, without a team. Commits `c9291fd`, `55675c0` (the run).
   - Changed: `.github/workflows/ci.yml` (`npm run ui:check` last in the `check` job, so on `windows-latest` and `ubuntu-latest`; `UI_CHECK_NO_SANDBOX=1` on Linux only), `tools/dev/ui-check.mjs` (Chrome from `CHROME`, else the Windows path, else `google-chrome` on the PATH; `--no-sandbox` on `UI_CHECK_NO_SANDBOX=1`), README "Status", CLAUDE.md, usage.md "Development".
   - Checked: the first run on GitHub (https://github.com/hiatamaworkshop/agent-hub/actions/runs/44093861276) green on both runners, 212 ok, 0 NG each, the same as locally on Windows 11; no scene failed only on a runner. The step takes about 4.5 minutes; a job about 5.5 instead of 1.5. `npm test` 764 pass, `docs:check` 0 errors. Done-when wording not changed.
   - Not checked: no reviewer read it; whether the Linux runner needs `--no-sandbox` was not tried without it; `ubuntu-latest` moving to Ubuntu 26 (the runner's annotation) is left to a later run.
-- [x] C176 Give the three delivery and card promises that have no proof one (D2, D16, D22) (2026-11-18, closed on the user's word without a review)
+- [x] C176 Give the three delivery and card promises that have no proof one (D2, D16, D22) (2026-11-18, closed on the user's word without a review; reviewed 2026-11-19 by the team reviewer, Message #667 （C178）)
   - Filed and done 2026-11-18 in the planning session, without a team. Commit `70fe5af`. No finding: all three promises held.
   - Changed: `src/shim/shim.test.ts` (D2: the first ack is lost, the re-sent Message is not handed again, a new id is; D22: a 200 ms lease held for five leases with no heartbeat request), `tools/dev/ui-check.mjs` (D16: "Stuck? 2" on `unc.handed`, no chip on `unc.clear`), docs/proofs.md D2, D16, D22.
   - Done-when line 2 changed while working, by the planning session: "timers mocked" became "a short lease through the Hub's `leaseMs`", since the shim test talks HTTP to a real Hub.
@@ -900,7 +910,7 @@ In the order they will be taken up. Only items without a status line and blocked
   - Changed: `tools/probe/delivery-report.mjs` (`--log <file>`; the B7 permission window runs from the `permission_prompt` to the session's next hook input; the 60 s exclusion covers only prompts after the question; a missing log is one line and exit 1), `tools/probe/README.md`, `src/probe/delivery-report.test.ts` (new, 5 tests run by `npm test`), design.md §6.3 "How", docs/roadmap.md.
   - Checked: `npm test` 771 pass, 0 fail; `npm run docs:check` 0 errors (before the close its one warning was the C177 close reminder). All six done-when lines met as written. Done-when wording not changed.
   - Not checked: only synthetic logs were used, not a real probe log. The B7 permission window counts `hello` pushes only, as before this item. `--mark` without an existing `logs/` directory still fails with a stack (not in this item).
-- [x] C175 Abandoning unread at attach confirms Messages handed earlier and never confirmed (2026-11-18, closed on the user's word without a review)
+- [x] C175 Abandoning unread at attach confirms Messages handed earlier and never confirmed (2026-11-18, closed on the user's word without a review; reviewed 2026-11-19 by the team reviewer, Message #667 （C178）)
   - Found 2026-11-17 by C171's property test. Decided 2026-11-18 by the user, option a of three: write it down as a limit, no code change (b would change the promise, c the Store and the log format). Done 2026-11-18 in the planning session, without a team. Commit `d387f25`.
   - Changed: protocol.md §4 (the limit, next to the one for a session started without the channel), docs/proofs.md D10, the comment in `src/hub/delivery.property.test.ts` (the only edit under `src/`).
   - Checked: `npm run typecheck` passes, `npm test` 764 pass, `docs:check` 0 errors. Done-when wording not changed.
@@ -1298,33 +1308,7 @@ Status: held(after C11; the shape of `CHANGED` is not declared yet)
 
 Split from C123 on 2026-11-29. A deployer's reply whose `CHANGED` lists `src/` but no `docs/` is a likely case of docs falling behind (design.md §3.12, layer 1). Whether it is read by the Hub (once C11 declares message shapes) or by the leader's checking steps is open.
 
-### C202. One item without a leader
-
-Decided 2026-12-19 (user, on an outside opinion). The split that must hold is implementer ≠ reviewer, not planning session ≠ leader. One item: planning session fixes `Done when` → the user sends it to the deployer from the UI (`user:browser`, already accepted by deployer.md) or the planning session implements → an independent reviewer reviews by target (§3.12) → close on the user's word. The leader runs `RUN:` batches.
-
-2026-12-19, done in the planning session: design.md §3.15 "One item without a leader" (one paragraph), project-setup.md §5 (one paragraph after step 6), deployer.md's close line gains "on a request the user sent you directly, the user sends it". `docs:check` 0 errors. Not reviewed yet.
-
-#### Done when
-- [x] design.md §3.15: the one-item path, the leader as `RUN:` runner, and "the implementer never reviews its own change"; ≤ 6 lines
-- [x] project-setup.md §5: the path without a leader; ≤ 5 lines
-- [x] deployer.md: on that path the closing request comes from the user; one line, no other rule added
-- [x] `npm run docs:check` 0 errors
-
-### C203. Count closes made without a review
-
-Decided 2026-12-19. 43 of 171 closed lines say no reviewer read them; nothing counts them, so unreviewed text reads as settled. Marker: `no review` / `no reviewer` in the closed line's trailing group or its `Not checked:` child line; cleared by `reviewed YYYY-MM-DD` in the trailing group. Info only, so a done-when "0 warnings" stays true.
-
-2026-12-19, done in the planning session: `parseRoadmap` sets `unreviewed` (`src/shared/roadmap.ts`), `reviewDebtLine` makes the line `docs:check` prints after the summary (`src/docs-check/main.ts`). The Hub's `closed` schema drops the extra key (protocol.md §3: other keys are discarded), so the UI does not show it. On this ledger: `review debt: 30`; the 43 counted when filing included body lines and repeats. `npm test` 941/941, `docs:check` 0 errors. Not reviewed yet.
-
-#### Done when
-- [x] `docs:check --index`: each `closed` entry has `unreviewed: true|false` by the marker above; `reviewed YYYY-MM-DD` gives `false`
-- [x] `docs:check` prints one line `review debt: <n> (C<a>, …)`; not a warning or error, exit code unchanged
-- [x] tests in `src/shared/roadmap` cover: trailing group, `Not checked:` line, reviewed later, the Japanese vocabulary (`レビューなし`, `レビュー済み YYYY-MM-DD`)
-- [x] roadmap.md top rules: one line on the marker; design.md §3.15 mapping table: the two Japanese words; conventions-log.md: one line
-- [x] `npm test` and `npm run docs:check` pass
-
 ### C204. Review the closes made without a review
-Status: blocked(after C203)
 
 Decided 2026-12-19. Batch review by target, like the C86-C98 cloud review (C99-C101). The reviewer returns notes; it does not write the ledger (C96).
 
