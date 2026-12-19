@@ -26,7 +26,6 @@ Open items are written as `### C<n>. Title` sections under "Items" at the end (d
 In the order they will be taken up. Only items without a status line and blocked items are listed (titles come from the index). Reordering is a human's decision.
 
 - [ ] C204
-- [ ] C205
 
 (Items with a status line are listed under "Items".)
 
@@ -709,6 +708,12 @@ In the order they will be taken up. Only items without a status line and blocked
   - Changed: design.md §5, §6.1b, §6.1al, §6.3 (B1, B3), §7; docs/proofs.md D17; CLAUDE.md map; `tools/probe/v2/` (its own `package.json`) and `tools/probe/README.md`. Commit `9de0b01`. C197 held until a release delivers.
   - Checked: `npm test` 883 pass, 0 fail (3 of 4 runs; one run failed one assertion, not identified, the change being docs and a probe only); `docs:check` 0 errors.
   - Not checked: the escape, `meta` and question cases on `2026-07-28` (nothing delivered to look at); no reviewer read it.
+- [x] C205 Slim the role files (2026-12-19, closed after the review)
+  - Found/decided: filed 2026-12-19 from an outside opinion: role files reach every team session in every project, and leader.md alone was ~7k tokens. Done in the planning session.
+  - Changed: `tools/dev/roles/leader.md` 27,116 → 13,496 bytes, `deployer.md` 4,920 → 2,820, `reviewer.md` 7,159 → 4,165; design.md §1.2's quotation of deployer.md. Rules kept one per line; reasons moved to pointers; headings cited by docs kept. Commit `4eafacb`, then the review notes.
+  - Review: Antigravity as reviewer (2026-12-19, Message #1636): no findings; caps met; every removed rule found where the record named it. Notes taken: leader.md's "session with Claude" made vendor-neutral; `replyTo` → `reply_to` (the tool's argument, protocol.md §5; wrong since before C205); the pointer for "a proposal is not a promise" corrected. Note not taken: deployer.md's from_role rule reads as Flow 1 + Commitments, which the reviewer found clear.
+  - Checked: `npm test` 941/941 pass; `docs:check` 0 errors.
+  - Not checked: no team has run on the new files yet; the reviewer did not re-read the note fixes.
 - [x] C203 Count closes made without a review (2026-12-19, closed after the review)
   - Found/decided: filed 2026-12-19 from an outside opinion: closes with no independent review read as settled and nothing counted them. Done in the planning session at the user's request.
   - Changed: `src/shared/roadmap.ts` (`unreviewed` on closed entries, `reviewDebtLine`), `src/docs-check/main.ts` (the `review debt:` line), `src/shared/roadmap.test.ts`; roadmap.md top rules, design.md §3.15 mapping table, conventions-log.md. Commit `d5c2a0b`, then the review fix.
@@ -1317,19 +1322,3 @@ Decided 2026-12-19. Batch review by target, like the C86-C98 cloud review (C99-C
 - [ ] its findings reach the planning session; each is filed as `C<n>`, fixed, or noted in the item's closed record as not taken, with why
 - [ ] each reviewed closed line gains `reviewed YYYY-MM-DD`, and `review debt` drops by that count
 - [ ] `npm run docs:check` 0 errors
-
-### C205. Slim the role files
-
-Decided 2026-12-19. Role files are appended to every team session in every project (design.md §1.2); leader.md (27,116 bytes, ~7k tokens) is read at each leader start. Keep each rule as one imperative line; move reasons and history to `(design.md §x)` pointers; use tables or DCP rows (as `CHANGED` does) where a reader parses fields. Plain English, no vendor-specific wording. This repository's CLAUDE.md is out of scope (it does not reach other projects).
-
-2026-12-19, done in the planning session. Sizes (bytes) before → after: leader.md 27,116 → 13,496; deployer.md 4,920 (4,860 before C202) → 2,820; reviewer.md 7,159 → 4,165. Rules are kept as lines; headings that docs cite are kept ("Commitments", "Runs", "Messages during a run", "Finding things in the docs", "When the other side is not connected", "Requests to the reviewer", "Reply format"). design.md §1.2's quotation of deployer.md follows the new wording; the §6 record at design.md "The fix" keeps the old quotation as history.
-
-Removed or merged (where it lives now):
-- leader: why the UI colors headings → design.md §3.15 (headings at line start); why defaults are recorded and why done-when points never default → design.md §3.15; "every DONE WHEN line is a promise" → deployer.md, roadmap.md top; "the section stays until the reviewer reads it" → roadmap.md top (C102); why not to reinterpret wording → design.md §3.15; "the reviewer gets no stretch of conversation" → design.md §3.12; pre-C146 shim and the rebuild hint → C146's closed record; "a later session is handed the withdrawal" → usage.md "When the other side is not connected"; "the stop takes effect when you next read messages" → design.md §3.15 (C153 paragraph); why a second reply closes `RUN:` → protocol.md §2 (C157); "no mid-run message left awaiting" (reason) → dropped: the rule is kept; "one line on a long check is fine" → dropped: a permission, not a rule; `user:browser` / `user:cli` line → merged into Flow 1; the not-started reasons in the last report → merged into "Runs" membership; "Fetching an open request again: C129" → dropped: C129 is closed.
-- reviewer: "fixing is the deployer's job" / "only fixes under FINDINGS" → merged into "never edit"; "a proposal is not a promise until approved" → leader.md "PROPOSED CONDITIONS"; kinds' destinations → kept, shortened; the from_role rule → kept.
-- deployer: the second `CHANGED` example row → dropped: one example suffices; "the team stops if you only write in the terminal" → "terminal text reaches no one"; "the leader takes the reading to the human" → leader.md "Roadmap items"; "the reviewer reads the section" (why not to close early) → roadmap.md top (C102); the from_role rule → merged into Flow 1 and Commitments.
-
-#### Done when
-- [x] leader.md ≤ 13,500 bytes; deployer.md ≤ 3,400; reviewer.md ≤ 5,000 (from 27,116 / 4,860 / 7,159); sizes before and after in the body
-- [x] the body lists each rule removed or merged with where it now lives (a design.md § or `dropped: <why>`)
-- [x] `src/team/agent.ts` still appends the files; `npm test` and `npm run docs:check` pass

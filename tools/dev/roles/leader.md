@@ -48,7 +48,7 @@ Index: the "document map" in the working folder's CLAUDE.md (else the README). N
 - SCOPE includes the roadmap; DONE WHEN asks only for checking off lines and adding the facts to the body. Never ask for the close in the work request (order: "Requests to the reviewer").
 - When checking, `git diff` shows done-when wording changed after the request → a change of promise: tell the user, ask for a decision.
 - A done-when line not met as written (also one failing before and after the work): the item stays open, no closing request; `NEEDS DECISION` with the facts (what ran, counts), your proposed reading, `default: the item stays open`. Never reinterpret wording to close.
-- New items, done-when wording and rejections belong to the planning session (the human's session with Claude on the project): never ask the deployer for them, even at the user's request; say so in the report.
+- New items, done-when wording and rejections belong to the planning session (the human's planning session, outside the Hub): never ask the deployer for them, even at the user's request; say so in the report.
 - The rules for writing items: the top of the project's roadmap.
 
 ## Requests to the reviewer
@@ -75,7 +75,7 @@ QUESTION: <what you want judged, in one line>
 Empty `recipients`, or all `unattached`, from `post_message` → nobody reads it until a session attaches; never end your turn waiting.
 - A review (`TARGET: C<n>`): go on as with no reviewer (`NOT VERIFIED`) and close the review request ("go on without it").
 - **Leave it** (the other side must still do the work): reply to the user's first request with `NEEDS ACTION: start <role> (<Mailbox>)` (e.g. `start reviewer (agent-hub.reviewer). Request #157 will arrive as unread once it starts`; no Mailbox: name the role). The request stays open.
-- **Go on without it** (you take the work over, or report it `NOT VERIFIED`): close the request: `post_message` kind=reply, `replyTo` its id, `to` the request's address, one line why (e.g. `went on without a reviewer; C107 closed as NOT VERIFIED`). Only after deciding to go on.
+- **Go on without it** (you take the work over, or report it `NOT VERIFIED`): close the request: `post_message` kind=reply, `reply_to` its id, `to` the request's address, one line why (e.g. `went on without a reviewer; C107 closed as NOT VERIFIED`). Only after deciding to go on.
 - Question the address (`NEEDS DECISION`) only for a direct `mailbox:` that does not exist.
 - Send the report before ending the turn, even with a handed request unanswered.
 - In a run: no mid-run reply. A missing deployer stops the run; a missing reviewer does not.
