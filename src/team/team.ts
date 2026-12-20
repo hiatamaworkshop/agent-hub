@@ -18,7 +18,7 @@ import { checkClaudeVersion, emptyOutcome, parseVersion, recordResult, recordSta
 import { ask } from './prompt.js'
 import { commandLine } from './quote.js'
 import { openTab, TMUX_SESSION, type Opener } from './tabs.js'
-import { startSummaryLines, usageDocPath } from './summary-lines.js'
+import { projectReviewerConnected, startSummaryLines, usageDocPath } from './summary-lines.js'
 
 export interface TeamOptions {
   roles: string[]
@@ -135,7 +135,7 @@ function portOpen(port: number): Promise<boolean> {
   })
 }
 
-interface Mailbox { name: string; attachment?: { attachmentId: string } | null }
+interface Mailbox { name: string; role?: string | null; project?: string | null; attachment?: { attachmentId: string } | null }
 
 // A start always leaves its result line (C88), also when it stops early: the outcome is filled in as the start goes, and the finally writes it
 // Ctrl+C or a closed terminal while `team` runs writes the line with what was recorded so far, then exits (C116)
@@ -336,7 +336,7 @@ async function teamStart(o: TeamOptions, startTime: string, outcome: StartOutcom
   // (none in --roles and none attached or already connected) means the close waits for the user's word (C133)
   const reviewerConnected = roles.includes('reviewer')
     ? [...outcome.started, ...outcome.skipped].some((r) => r.role === 'reviewer')
-    : Boolean(token && (await attachmentId(defaultMailboxName(o.projectDir, 'reviewer'))))
+    : projectReviewerConnected((token ? await mailboxes() : null) ?? [], o.projectDir)
   for (const line of startSummaryLines(usageDocPath(), reviewerConnected)) console.log(line)
   await printUiUrl(hubUrl, token, o.projectDir, tokenFromEnvironment())
   if (outcome.failed.length) return 1

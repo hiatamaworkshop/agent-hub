@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { isAbsolute, join } from 'node:path'
 import { test } from 'node:test'
 import { ROOT } from './env.js'
-import { startSummaryLines, usageDocPath } from './summary-lines.js'
+import { projectReviewerConnected, startSummaryLines, usageDocPath } from './summary-lines.js'
 
 const DOC = join(ROOT, 'docs', 'usage.md')
 
@@ -28,4 +28,15 @@ test('summary: with no reviewer connected, one more line says the close waits fo
 test('summary: with a reviewer connected, the no-reviewer line is absent', () => {
   const lines = startSummaryLines(DOC, true)
   assert.ok(!lines.some((l) => l.startsWith('no reviewer:')))
+})
+
+test("summary: a reviewer is this project's by role and project, not by the Mailbox name (C132)", () => {
+  const on = { attachmentId: 'a1' }
+  const other = { name: 'demo.reviewer', role: 'reviewer', project: 'C:\\work\\a\\demo', attachment: on }
+  const mine = { name: 'b-demo.reviewer', role: 'reviewer', project: 'C:\\work\\b\\demo', attachment: on }
+  assert.equal(projectReviewerConnected([other], 'C:\\work\\b\\demo'), false)
+  assert.equal(projectReviewerConnected([other, mine], 'c:/work/b/demo/'), true)
+  assert.equal(projectReviewerConnected([{ ...mine, attachment: null }], 'C:\\work\\b\\demo'), false)
+  assert.equal(projectReviewerConnected([{ ...mine, role: 'leader' }], 'C:\\work\\b\\demo'), false)
+  assert.equal(projectReviewerConnected([{ ...mine, project: null }], 'C:\\work\\b\\demo'), false)
 })
