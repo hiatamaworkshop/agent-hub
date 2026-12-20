@@ -98,8 +98,9 @@ function trailingDatedGroup(line: string): string | null {
 }
 
 // C203: the review-debt marker and its clearing (English and Japanese vocabulary, design.md §3.15)
-const NO_REVIEW = /\bno review(?:er)?\b|\bwithout (?:a )?review\b|レビューなし/i
-const REVIEWED = /\breviewed \d{4}-\d{2}-\d{2}\b|レビュー済み\s*\d{4}-\d{2}-\d{2}/
+// C206: a Japanese writer also puts 無し for なし and adds は, so both markers take those variants
+const NO_REVIEW = /\bno review(?:er)?\b|\bwithout (?:a )?review\b|レビュー(?:は)?(?:なし|無し)/i
+const REVIEWED = /\breviewed \d{4}-\d{2}-\d{2}\b|レビュー(?:は)?済み?\s*\d{4}-\d{2}-\d{2}/
 const NOT_CHECKED_LINE = /^\s+[-*]\s+(?:Not checked|未確認)\s*[:：]/
 const CHILD_LINE = /^\s+\S/
 

@@ -25,8 +25,6 @@ Open items are written as `### C<n>. Title` sections under "Items" at the end (d
 
 In the order they will be taken up. Only items without a status line and blocked items are listed (titles come from the index). Reordering is a human's decision.
 
-- [ ] C206
-
 (Items with a status line are listed under "Items".)
 
 ## P0: One round trip in one session (done 2026-10-16)
@@ -723,6 +721,12 @@ In the order they will be taken up. Only items without a status line and blocked
   - Checked: `npm test` 883 pass, 0 fail (3 of 4 runs; one run failed one assertion, not identified, the change being docs and a probe only); `docs:check` 0 errors.
   - Not checked: the escape, `meta` and question cases on `2026-07-28` (nothing delivered to look at); no reviewer read it.
   - Review (C204 batch 3, 2026-12-19): a session with no part in the work read the item against main @ `0ee90eb`; done-when met, no finding. Pre-existing note, fixed: docs/proofs.md D17 still listed a real client other than Claude Code as left out, though §6.1ai (Antigravity) shows the shim choosing the `inbox()` path by the name; the row now cites it.
+- [x] C206 Count review debt whatever wording a Japanese closed line uses (2026-12-20, closed after the review)
+  - Raised 2026-12-20 from dcp-lighthouse: five items closed with no review, `review debt: 1` printed, because four say `レビューは無し`. Done in the planning session at the user's request.
+  - Changed: `src/shared/roadmap.ts` (`NO_REVIEW` also reads `レビュー無し` / `レビューはなし` / `レビューは無し`, `REVIEWED` also `レビュー済` / `レビューは済み`), `src/shared/roadmap.test.ts`, `tools/dev/roles/leader.md` (the closing request names the ledger's word; still within C205's cap), design.md §3.15 mapping table, conventions-log.md.
+  - Review: `agent-hub.reviewer` (2026-12-20, the uncommitted change, Message #1668): no findings. Notes taken: a test for `レビュー済` / `レビューは済み`; leader.md trimmed back to 13,498 bytes. Not taken (outside done-when, not filed): `レビュー未実施`, `未レビュー`, `レビュアーなし`, and a date before `レビュー済み` or in full-width parentheses after it are not read.
+  - Checked: the new wording tests failed before the change; `npm test` 948/948; `typecheck` passes; on dcp-lighthouse's ledger `review debt: 5 (C54, C53, C52, C50, C49)`.
+  - Not checked: the reviewer did not re-read the note fixes; no team has run on the changed leader.md.
 - [x] C204 Review the closes made without a review (2026-12-19, closed on the user's word after the review)
   - Found/decided: filed 2026-12-19 with C203; batch review by target, as C99-C101. Sent in four batches by area so each request stayed short.
   - Review: a session with no part in the work, four batches against main @ `0ee90eb` (C200, C201, C91, C193; C22, C23, C136; C195, C185, C194, C196; C179, C182, C199). One finding: design.md §1.2 drift after C202 and C205 (fixed, `5cd91fd`). Notes: C200's `fetchOpen` retry and C201's `missing` boundary not taken, with why in their records; proofs.md D17 now cites §6.1ai (`fe9dd85`).
@@ -1346,16 +1350,3 @@ Raised 2026-11-25 with C196. If Claude Code registers a channel server that nego
 Status: held(after C11; the shape of `CHANGED` is not declared yet)
 
 Split from C123 on 2026-11-29. A deployer's reply whose `CHANGED` lists `src/` but no `docs/` is a likely case of docs falling behind (design.md §3.12, layer 1). Whether it is read by the Hub (once C11 declares message shapes) or by the leader's checking steps is open.
-
-### C206. Count review debt whatever wording a Japanese closed line uses
-
-Raised 2026-12-20 from dcp-lighthouse, whose ledger has five items closed with no review (C49, C50, C52, C53, C54) while `docs:check` prints `review debt: 1 (C49)`. C49's line says `レビューなし`; the other four, written by a deployer from the leader's closing request, say `レビューは無し`, which `NO_REVIEW` (`src/shared/roadmap.ts`) does not match. The leader's closing request (`tools/dev/roles/leader.md`) says "no review" in English and leaves the Japanese wording to the deployer, so the info line under-reports without any warning.
-
-- Checker: accept the variants of the Japanese wording a writer naturally produces (`レビューなし`, `レビュー無し`, `レビューはなし`, `レビューは無し`), and the same for `レビュー済み YYYY-MM-DD`.
-- Leader: the closing request names the ledger's own word for "no review" (`レビューなし` in a Japanese ledger, design.md §3.15's table), so the written word does not depend on a translation.
-
-#### Done when
-- [ ] `docs:check` counts a closed line whose trailing group or `未確認:` line says `レビューなし`, `レビュー無し`, `レビューはなし` or `レビューは無し` in `review debt`, with a test for each wording and for a line that mentions a review without saying none was done (not counted)
-- [ ] A line carrying any of these wordings plus `レビュー済み YYYY-MM-DD` is not counted, with a test
-- [ ] `tools/dev/roles/leader.md`'s closing request tells the deployer to write the ledger's word for "no review" (`レビューなし` / `no review`), and design.md §3.15's table lists the accepted variants
-- [ ] Run on dcp-lighthouse's `docs/roadmap.md`, `docs:check` prints `review debt: 5 (C54, C53, C52, C50, C49)` or the same five in its order, and `npm test` passes

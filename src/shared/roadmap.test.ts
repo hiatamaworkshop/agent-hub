@@ -119,6 +119,39 @@ describe('parseRoadmap', () => {
     assert.equal(reviewDebtLine([]), 'review debt: 0')
   })
 
+  for (const wording of ['レビューなし', 'レビュー無し', 'レビューはなし', 'レビューは無し']) {
+    it(`C206: 「${wording}」は行末の括弧でも未確認: の行でも数え、レビュー済みの日付があれば数えない`, () => {
+      const text = [
+        `- [x] C1 a (2026-12-20、${wording})`,
+        '- [x] C2 b (2026-12-20)',
+        `  - 未確認: ${wording}。`,
+        `- [x] C3 c (2026-12-20、${wording}、レビュー済み 2026-12-20)`,
+        '- [x] C4 d (2026-12-20、レビュー済み 2026-12-20)',
+        `  - 未確認: ${wording}。`,
+      ].join('\n')
+      assert.equal(reviewDebtLine(parseRoadmap(text).closed), 'review debt: 2 (C1, C2)')
+    })
+  }
+
+  it('C206: レビュー済 / レビューは済み も日付があればレビュー済みと読み、日付がなければ打ち消さない', () => {
+    const text = [
+      '- [x] C1 a (2026-12-20、レビューなし、レビュー済 2026-12-20)',
+      '- [x] C2 b (2026-12-20、レビューは無し、レビューは済み 2026-12-20)',
+      '- [x] C3 c (2026-12-20、レビューなし、レビュー済)',
+    ].join('\n')
+    assert.equal(reviewDebtLine(parseRoadmap(text).closed), 'review debt: 1 (C3)')
+  })
+
+  it('C206: レビューに触れるだけで、していないとは言わない行は数えない', () => {
+    const text = [
+      '- [x] C1 a (2026-12-20、レビューの指摘は無し)',
+      '- [x] C2 b (2026-12-20、レビューで問題なし)',
+      '- [x] C3 c (2026-12-20、レビュー後に閉じた)',
+      '  - 未確認: レビューで見ていない端末がある。',
+    ].join('\n')
+    assert.equal(reviewDebtLine(parseRoadmap(text).closed), 'review debt: 0')
+  })
+
   it('閉じた日は行末の括弧の先頭。題の中の日付は数えない (C25 の形)', () => {
     const text = [
       '- [x] C25 **題 (2026-10-19、ユーザー)** (2026-10-20)',
