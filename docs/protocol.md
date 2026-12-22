@@ -13,7 +13,7 @@ For the background of the terms and the model, see design.md §3.3 (Mailbox and 
   - No or wrong authentication is 401. If there is an `Authorization` header it takes precedence over the cookie and decides on its own.
   - The cookie's value is not the token itself but a value derived from it.
 - Error response: `{ "error": "<code>", "message"?: "…", "issues"?: [{ "path", "message" }] }`. Exceeding the body limit (413) returns the same shape.
-- Error codes named in this document: `reply_to_not_found` (400, `POST /messages`), `reply_not_received` (400, a reply to a Message the replying Mailbox neither received nor sent; §3, C86), `self_address` (400, a Mailbox's Message or unedited forward whose resolved address is itself; §3, C192, C195), `message_not_found` (404), `payload_too_large` (413), `project_mismatch` (409, attach; C103). Each endpoint in §3 lists its own.
+- Error codes named in this document: `reply_to_not_found` (400, `POST /messages`), `reply_not_received` (400, a reply to a Message the replying Mailbox neither received nor sent; §3, C86), `self_address` (400, a Mailbox's Message or unedited forward whose resolved address is itself; §3, C192, C195), `message_not_found` (404), `payload_too_large` (413), `project_mismatch` (409, attach; C103), `user_token_required` (403, `POST /messages` and `POST /messages/:id/forward` with `HUB_TOKEN` and no Attachment while `HUB_USER_TOKEN` is set; §2 `from`, C207). Each endpoint in §3 lists its own.
 - Time: ISO 8601 UTC strings.
 - id: a string (ULID recommended; sortable by time).
 - `seq`: an integer that increases monotonically across the whole Hub. Used for message order and cursors.
