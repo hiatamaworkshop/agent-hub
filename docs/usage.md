@@ -101,6 +101,7 @@ Claude Code's HTTP hooks send `AskUserQuestion`, permission waits and turn ends 
    Hooks in settings files are re-read by running sessions too and take effect (no restart needed; design.md §6.1q).
 4. (Optional) To send the facts of a change (HEAD, changed files, untracked files) to the Hub on `Stop`, use the `Stop` of [tools/hooks/settings.command.json](../tools/hooks/settings.command.json). **Having it together with the HTTP `Stop` hook (the `Stop` in step 1) makes two `turn.end`s**, so remove the HTTP `Stop` and replace it.
    The script is `tools/hooks/post-event.mjs`. git runs in the working folder; the Hub does not run git. The Hub's port is `HUB_PORT` (default 7777). On failure work does not stop, and whatever could be collected is sent. In the browser, `turn.end` shows the number of changed files.
+5. With the Hub stopped, the HTTP hooks fail on every call and Claude Code prints `<Event> hook failed` / `connect ECONNREFUSED 127.0.0.1:7777` for each one (work goes on). Start the Hub before the session, or remove the Hub's hooks from that project's `.claude/settings.local.json` while it is not used. The command hooks (`post-event.mjs`) stay silent.
 
 - Which Mailbox an occurrence belongs to is decided in this order: the session declared by the shim → `X-Hub-Mailbox` (`HUB_MAILBOX`) → the folder name.
 - **Questions cannot be answered from the browser.** Answer in the terminal. Messages sent from the browser reach the session after the answer.
