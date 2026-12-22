@@ -25,6 +25,9 @@ Open items are written as `### C<n>. Title` sections under "Items" at the end (d
 
 In the order they will be taken up. Only items without a status line and blocked items are listed (titles come from the index). Reordering is a human's decision.
 
+- [ ] C209
+- [ ] C207
+
 (Items with a status line are listed under "Items".)
 
 ## P0: One round trip in one session (done 2026-10-16)
@@ -1357,16 +1360,35 @@ Status: held(after C11; the shape of `CHANGED` is not declared yet)
 Split from C123 on 2026-11-29. A deployer's reply whose `CHANGED` lists `src/` but no `docs/` is a likely case of docs falling behind (design.md §3.12, layer 1). Whether it is read by the Hub (once C11 declares message shapes) or by the leader's checking steps is open.
 
 ### C207. Keep an agent from sending as the human
-Status: proposed
 
-Raised 2026-12-22 by a harness audit in the planning session, from reading the code (not tried on a running Hub). The role files treat a request from `user:browser` / `user:cli` as approved work, and a run's commits and a close rest on the user's word. The Hub gives `user:cli` to any request that has the Bearer token and no `X-Hub-Attachment` (`senderOf` in `src/hub/app.ts`, protocol.md §2), and every session started by `team` / `agent` has that token in its environment, for the hooks (`src/team/agent.ts`). So an agent with a shell can write the user's word itself, for example after a prompt injection. With the same token it can also read another Mailbox's `attachmentId` from `GET /mailboxes` and send as that Mailbox. design.md §4 says the sender cannot forge `from`; that does not hold for a holder of the token.
+Raised 2026-12-22 by a harness audit in the planning session, from reading the code (not tried on a running Hub); the direction was decided the same day by the user. The role files treat a request from `user:browser` / `user:cli` as approved work, and a run's commits and a close rest on the user's word. The Hub gives `user:cli` to any request that has the Bearer token and no `X-Hub-Attachment` (`senderOf` in `src/hub/app.ts`, protocol.md §2), and every session started by `team` / `agent` has that token in its environment, for the hooks (`src/team/agent.ts`). So an agent with a shell can write the user's word itself, for example after a prompt injection.
 
-Proposed direction: two tokens. The one the sessions, the shim and the hooks get can attach, read and post Events, and a message sent with it needs an Attachment, so it never becomes `user:cli`. The human's token opens the browser's session and sends as `user:cli`.
+Two more facts from reading the code. The browser's cookie is `HMAC(token)` (`src/hub/auth.ts`), so a holder of the token can also compute it and send as `user:browser` (with a matching `Origin`). And hiding `attachmentId` from `GET /mailboxes` would not help: an attach takes over the Mailbox and returns the id anyway. Sending as another Mailbox is therefore stated in design.md §4 (C209), not in this item.
 
-The limit: a session runs as the same OS user and can read agent-hub's `.env`, so two tokens stored there stop a mistake and a simple injection, not an agent that goes looking for the human's token.
+Decided direction: a second, opt-in token. `HUB_USER_TOKEN` is the human's; `HUB_TOKEN` stays the one the sessions, the shim and the hooks get.
+- With `HUB_USER_TOKEN` set: the browser's cookie and `?token=` are made from the user token only; a Bearer user token sends as `user:cli` without an Attachment; a Bearer `HUB_TOKEN` can attach, read, post Events and send with an Attachment, but a send without one is refused (403, `user_token_required`).
+- Without it: nothing changes, and the Hub warns at start that any holder of `HUB_TOKEN` can send as the human. That keeps the user's own curl and the hooks already installed in other projects working.
+- The Hub refuses to start when the two tokens are equal. `team` and `agent` never pass `HUB_USER_TOKEN` to a session's environment, even when the terminal that starts them has it.
+- The UI URL that `team` prints carries `HUB_TOKEN`, which the UI no longer accepts in this mode: it prints the URL without a token and says to open it with the user token once (the cookie then stays).
 
-Open, for the user to decide:
-- Whether this is worth it on a one-person machine, or design.md §4 should only state the trust the shared token carries.
-- Where the human's token is kept, given the limit above.
-- Whether sending as another Mailbox is in this item or a separate one (for example, `GET /mailboxes` without the `attachmentId`, which `team` and `agent` read to see an attach).
-- What a setup with only `HUB_TOKEN` does after the change (the user's own curl, and hooks already installed in other projects).
+The limit, written where the token is set: a session runs as the same OS user and can read agent-hub's `.env` and the Hub's environment, so this stops a mistake and a simple injection, not an agent that goes looking for the human's token. The user token is not put in `.env`; it is set in the terminal or compose environment that starts the Hub, and typed into the browser or the user's own shell.
+
+#### Done when
+- [ ] With `HUB_USER_TOKEN` set, a test shows: the user token sends `user:cli` without an Attachment; `HUB_TOKEN` without an Attachment gets 403 `user_token_required` on `POST /messages` and `POST /messages/:id/forward`, and with an Attachment sends as that Mailbox; `HUB_TOKEN` can still attach, read, post Events and `PUT /indexes`
+- [ ] With it set, the cookie comes only from the user token: `?token=<HUB_TOKEN>` is refused and `?token=<user token>` sets the cookie; a browser send is `user:browser` as before
+- [ ] Without it, the existing Hub tests pass unchanged, and the Hub's log and start warnings (usage.md "Start warnings") say that any holder of `HUB_TOKEN` can send as the human
+- [ ] The Hub does not start when `HUB_USER_TOKEN` equals `HUB_TOKEN`, and says why
+- [ ] A test shows `team` and `agent` leave `HUB_USER_TOKEN` out of a session's environment, and that the UI URL `team` prints has no token in this mode
+- [ ] `.env.example`, design.md §4, protocol.md §1 and §2 (the sender rule), usage.md (where to set it, the limit, what a setup without it does) and docs/conventions-log.md say the same
+- [ ] `npm test` (from Git Bash), `npm run typecheck` and `npm run docs:check` pass (the item's own close reminder is not counted); `npm run build` is run
+
+### C209. State in design.md §4 what the shared token carries
+
+Raised 2026-12-22 from the reading behind C207. design.md §4 says the sender cannot forge `from`. That holds for a session that attaches, but a holder of `HUB_TOKEN` can attach as any Mailbox (a takeover), send without an Attachment as `user:cli`, and compute the browser cookie. The real limit is the OS user and Claude Code's permission prompts, not the Hub. C207 narrows it for those who opt in; this item makes the document true now. Docs only.
+
+#### Done when
+- [ ] design.md §4 says what `HUB_TOKEN` carries: any Mailbox by attaching, `user:cli` without an Attachment, `user:browser` through the cookie derived from it; and the line about `from` says it is set from the Attachment, not that the holder of the token cannot forge it
+- [ ] §4 says what actually stops an agent that holds the token: the OS user's boundary and the permission prompts of the client, and that the Hub's sender is a record of what a message claims, not a defence against a session with a shell
+- [ ] protocol.md §2 (the sender rule) has one line saying the same and pointing to design.md §4
+- [ ] §4 points to C207 as the opt-in narrowing
+- [ ] `npm run docs:check` passes (the item's own close reminder is not counted)
