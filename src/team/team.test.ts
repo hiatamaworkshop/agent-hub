@@ -14,7 +14,7 @@ import { createApp } from '../hub/app.js'
 import { Hub } from '../hub/hub.js'
 import { Store } from '../hub/store.js'
 import { hooksForStart, noTokenOutcome, printUiUrl, uiFragment, uiUrl } from './team.js'
-import { sessionEnv, userTokenUiLine, withoutUserToken } from './session-env.js'
+import { sessionEnv, userTokenUiLine, withoutUserToken, withUserToken } from './session-env.js'
 import { detectOpener, launchFor, wtSeparatorError } from './tabs.js'
 
 const tmp = () => mkdtempSync(join(tmpdir(), 'agent-hub-team-'))
@@ -299,4 +299,37 @@ test('printUiUrl: against a Hub with a user token it prints no token, against on
       assert.match(out, new RegExp(`/\\?token=${TOKEN}#project=`))
     }
   }
+})
+
+test('withUserToken: the variable exists only while the Hub\'s tab is opened, and is gone after, even on a throw (C210)', () => {
+  delete process.env.HUB_USER_TOKEN
+  let seen: string | undefined
+  assert.equal(withUserToken('human-secret', () => { seen = process.env.HUB_USER_TOKEN; return 'opened' }), 'opened')
+  assert.equal(seen, 'human-secret')
+  assert.equal(process.env.HUB_USER_TOKEN, undefined)
+  assert.throws(() => withUserToken('human-secret', () => { throw new Error('no tab') }), /no tab/)
+  assert.equal(process.env.HUB_USER_TOKEN, undefined)
+  withUserToken(undefined, () => { seen = process.env.HUB_USER_TOKEN })
+  assert.equal(seen, undefined)
+})
+
+test('printUiUrl: a Hub not using the user token that this terminal has gets one warning; a Hub using it, or no token here, none (C210)', async () => {
+  const TOKEN = 'agent-token-0123456789'
+  const origLog = console.log
+  const origWarn = console.warn
+  const run = async (hubUserToken: string | undefined, here: boolean): Promise<string[]> => {
+    const app = createApp({ hub: new Hub(new Store()), token: TOKEN, ...(hubUserToken ? { userToken: hubUserToken } : {}), uiHtml: async () => '<html></html>' })
+    const server = await new Promise<ServerType>((resolve) => { const s = serve({ fetch: app.fetch, hostname: '127.0.0.1', port: 0 }, () => resolve(s)) })
+    const warnings: string[] = []
+    console.log = () => {}
+    console.warn = (...a: unknown[]) => { warnings.push(a.join(' ')) }
+    try { await printUiUrl(`http://127.0.0.1:${(server.address() as { port: number }).port}`, TOKEN, 'C:\\w', false, here) } finally { console.log = origLog; console.warn = origWarn }
+    server.close()
+    return warnings
+  }
+  const unused = await run(undefined, true)
+  assert.equal(unused.length, 1)
+  assert.match(unused[0]!, /HUB_USER_TOKEN is set in this terminal, but the Hub is not using it/)
+  assert.deepEqual(await run('human-token-0123456789', true), [])
+  assert.deepEqual(await run(undefined, false), [])
 })

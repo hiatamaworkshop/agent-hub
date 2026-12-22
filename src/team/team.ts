@@ -17,7 +17,7 @@ import { statusCommand } from './status.js'
 import { checkClaudeVersion, emptyOutcome, parseVersion, recordResult, recordStart, splitByConnection, type StartOutcome, versionWarnedBefore } from './startlog.js'
 import { ask } from './prompt.js'
 import { commandLine } from './quote.js'
-import { userTokenUiLine } from './session-env.js'
+import { USER_TOKEN_UNUSED_WARNING, userTokenUiLine, withUserToken } from './session-env.js'
 import { openTab, TMUX_SESSION, type Opener } from './tabs.js'
 import { projectReviewerConnected, startSummaryLines, usageDocPath } from './summary-lines.js'
 
@@ -141,13 +141,15 @@ interface Mailbox { name: string; role?: string | null; project?: string | null;
 // A start always leaves its result line (C88), also when it stops early: the outcome is filled in as the start goes, and the finally writes it
 // Ctrl+C or a closed terminal while `team` runs writes the line with what was recorded so far, then exits (C116)
 export async function runTeam(o: TeamOptions): Promise<number> {
-  // The tabs it opens inherit this environment, and a session can read it: the human's token stays out of it (C207)
+  // The tabs it opens inherit this environment, and a session can read it: the human's token stays out of it (C207).
+  // Only the Hub's own tab gets it back, while that tab is opened (C210)
+  const userToken = process.env.HUB_USER_TOKEN || undefined
   delete process.env.HUB_USER_TOKEN
   const startTime = new Date().toISOString()
   const outcome = emptyOutcome()
   const offSignals = onStartSignals((signal) => recordResult(startTime, o.projectDir, interrupted(outcome, signal)))
   try {
-    return await teamStart(o, startTime, outcome)
+    return await teamStart(o, startTime, outcome, userToken)
   } catch (e) {
     outcome.aborted = e instanceof Error ? e.message : String(e)
     throw e
@@ -163,7 +165,7 @@ export function noTokenOutcome(opener: string): 'printed' | 'started' {
   return opener === 'print' ? 'printed' : 'started'
 }
 
-async function teamStart(o: TeamOptions, startTime: string, outcome: StartOutcome): Promise<number> {
+async function teamStart(o: TeamOptions, startTime: string, outcome: StartOutcome, userToken?: string): Promise<number> {
   const port = Number(envSetting('HUB_PORT', '7777'))
   const token = envSetting('HUB_TOKEN', '')
   const hubUrl = `http://127.0.0.1:${port}`
@@ -235,7 +237,8 @@ async function teamStart(o: TeamOptions, startTime: string, outcome: StartOutcom
   } else {
     if (print) console.log('Start the Hub in a terminal of its own:')
     else console.log(`Starting the Hub (${hubUrl})`)
-    const err = start('hub', ['hub'])
+    const err = withUserToken(userToken, () => start('hub', ['hub']))
+    if (print && userToken) console.log('  (set HUB_USER_TOKEN in that terminal first: it is the human\'s token and the Hub needs it)')
     if (err) throw new Error(`Could not open a tab for the Hub: ${err}`)
     // A human opening a terminal needs longer than a tab does
     const deadline = Date.now() + (print ? Math.max(o.attachTimeoutSec, 120) : 30) * 1000
@@ -341,7 +344,7 @@ async function teamStart(o: TeamOptions, startTime: string, outcome: StartOutcom
     ? [...outcome.started, ...outcome.skipped].some((r) => r.role === 'reviewer')
     : projectReviewerConnected((token ? await mailboxes() : null) ?? [], o.projectDir)
   for (const line of startSummaryLines(usageDocPath(), reviewerConnected)) console.log(line)
-  await printUiUrl(hubUrl, token, o.projectDir, tokenFromEnvironment())
+  await printUiUrl(hubUrl, token, o.projectDir, tokenFromEnvironment(), Boolean(userToken))
   if (outcome.failed.length) return 1
   console.log('Done')
   return 0
@@ -360,7 +363,7 @@ export function uiFragment(projectDir: string): string {
 // Print the UI's URL only when the token gets through to the Hub
 
 // tokenFromEnv: the token came from the environment, so the 401 message says so instead of blaming .env (C119)
-export async function printUiUrl(hubUrl: string, token: string, projectDir: string, tokenFromEnv = false): Promise<void> {
+export async function printUiUrl(hubUrl: string, token: string, projectDir: string, tokenFromEnv = false, userTokenHere = false): Promise<void> {
   if (!token) { console.log('No HUB_TOKEN, so the UI URL cannot be built (check .env)'); return }
   try {
     const r = await fetch(`${hubUrl}/mailboxes`, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(3000) })
@@ -368,7 +371,11 @@ export async function printUiUrl(hubUrl: string, token: string, projectDir: stri
       // A Hub with HUB_USER_TOKEN set refuses HUB_TOKEN at `/?token=` (C207): print the URL without a token then
       const probe = await fetch(`${hubUrl}/?token=${encodeURIComponent(token)}`, { redirect: 'manual', signal: AbortSignal.timeout(3000) })
       if (probe.status === 401) console.log(userTokenUiLine(hubUrl, projectDir, uiFragment(projectDir)))
-      else console.log(`UI: ${uiUrl(hubUrl, token, projectDir)}`)
+      else {
+        console.log(`UI: ${uiUrl(hubUrl, token, projectDir)}`)
+        // This terminal has the human's token and the Hub took HUB_TOKEN for the UI: it is not in the user-token mode (C210)
+        if (userTokenHere) console.warn(`WARNING: ${USER_TOKEN_UNUSED_WARNING}`)
+      }
       return
     }
     if (r.status === 401) {
