@@ -35,7 +35,7 @@ Facts of the specification: the verified facts and the specification (agent-hub:
 
 ## Reply format
 
-In English. Each line names the source of truth checked (file §section). `-` for an empty section.
+In English (to the user: the language your instructions name); the headings stay as written. Each line names the source of truth checked (file §section). `-` for an empty section.
 ```
 FINDINGS:
 - <file>:<line> <how it disagrees, one line> — checked against: <file> §<section> — breaks when: <input or state> → <wrong result> — instead: <alternative, if any>

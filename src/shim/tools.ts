@@ -8,12 +8,13 @@ export const SHIM_TOOLS = [
     description:
       'Send a message through agent-hub. To reply to a received message (<channel> / <hub-message>), set kind="reply" and reply_to=<its id>. Without to, it goes back to the sender. ' +
       'The result has id, seq and to, plus delivered for a message to the user (shown in the UI); otherwise recipients (the Mailboxes it was handed to). If recipients is empty, a warning is added. ' +
-      'If every recipient is unconnected, unattached and a warning are added. It was accepted, and it arrives as unread when a recipient connects. An error is returned if item is not in the form C<n>.',
+      'If every recipient is unconnected, unattached and a warning are added. It was accepted, and it arrives as unread when a recipient connects. An error is returned if item is not in the form C<n>. ' +
+      'Which open requests a message closes: A request or reply whose reply_to names an open request closes that request only. Without reply_to, or when reply_to names no open request from that party, it closes every open request from that party. A notice without reply_to closes nothing.',
     inputSchema: {
       type: 'object',
       properties: {
         kind: { type: 'string', enum: [...MESSAGE_KINDS], description: 'request (asks for work or a reply) / reply (answers a message) / notice (needs no reply)' },
-        body: { type: 'string', description: 'body' },
+        body: { type: 'string', description: 'Message text, delivered as is (not summarized or processed). The whole message must be 1 MB or smaller.' },
         to: { type: 'string', description: 'Destination: mailbox:<name> / role:<name> / topic:<name> / user:browser / user:cli (both are the human). role:<name> reaches only the Mailboxes in the same project (working folder) as yours. For another project, send to mailbox:<name>. Optional for reply.' },
         reply_to: { type: 'string', description: 'id of the message being replied to (required for kind=reply)' },
         item: { type: 'string', description: 'roadmap item ID in the form C<n>, for example C77. Attach it to requests and replies about the work on the item. Omitted on a reply, it inherits the item of the original message.' },

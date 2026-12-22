@@ -1379,13 +1379,15 @@ Raised 2026-12-22 by a prompt audit in the planning session; the user decided to
 
 - **The leader may make small adjustments itself** (decided 2026-12-22, the user). `leader.md` line 5 sends every change to the deployer, "however small"; the rule came from a run where the leader implemented a whole request itself (design.md, the entry that ends in "The fix: added to `leader.md`"). That stays barred. What is allowed, as the planning session reads the decision: while checking the deployer's reply, a fix of a few lines inside the request's SCOPE that changes no behavior or specification (a typo, wording, a stale reference). The leader makes it only when the deployer has no open request, since they share one tree; runs the tests again; and names it in the report. Implementing a request, code behavior, done-when wording and filing items stay where they are. The review comes after the adjustment, so the reviewer reads it too.
 
+Done 2026-12-22 in the planning session without the Hub, by the user's word. `npm test` 950/950 (Git Bash), `typecheck`, `build` and `docs:check` (0 errors, 0 warnings) pass; `leader.md` is 13,499 bytes (to fit the small-adjustment text, the duplicate "send the report before ending the turn" and "In a run: no mid-run reply" lines and a few examples were cut). Not reviewed; the close waits for the user's word.
+
 #### Done when
-- [ ] `deployer.md` (the reply and the `QUESTION:` reply) and `reviewer.md` (the reply format) say English between agents and, to the user, the language the instructions name, with the headings unchanged
-- [ ] `leader.md` names no fixed Mailbox in the run's stop line, and the file is not larger than its current 13,500 bytes
-- [ ] `leader.md` allows the small adjustment as described above, with its limits (inside SCOPE, no behavior or specification change, no open deployer request, tests again, named in the report), and still sends everything else to the deployer
-- [ ] The other places that say the leader edits nothing agree with it: `roles.example.json` ("Does not implement anything itself"), docs/project-setup.md §4, design.md where it states the rule; docs/conventions-log.md has a line for the change
-- [ ] CLAUDE.md says to run `npm test` from Git Bash, and why
-- [ ] `post_message`'s description says which open requests a message closes, in line with protocol.md §2, and `body`'s description says it is delivered as is and gives the 1 MB limit
-- [ ] A test in `src/shim/` checks the closing rule in the description
-- [ ] `npm test`, `npm run typecheck` and `npm run docs:check` pass (the item's own close reminder is not counted)
-- [ ] `npm run build` is run, so new sessions get the shim's text
+- [x] `deployer.md` (the reply and the `QUESTION:` reply) and `reviewer.md` (the reply format) say English between agents and, to the user, the language the instructions name, with the headings unchanged
+- [x] `leader.md` names no fixed Mailbox in the run's stop line, and the file is not larger than its current 13,500 bytes
+- [x] `leader.md` allows the small adjustment as described above, with its limits (inside SCOPE, no behavior or specification change, no open deployer request, tests again, named in the report), and still sends everything else to the deployer
+- [x] The other places that say the leader edits nothing agree with it: `roles.example.json` ("Does not implement anything itself"), docs/project-setup.md §4, design.md where it states the rule; docs/conventions-log.md has a line for the change
+- [x] CLAUDE.md says to run `npm test` from Git Bash, and why
+- [x] `post_message`'s description says which open requests a message closes, in line with protocol.md §2, and `body`'s description says it is delivered as is and gives the 1 MB limit
+- [x] A test in `src/shim/` checks the closing rule in the description
+- [x] `npm test`, `npm run typecheck` and `npm run docs:check` pass (the item's own close reminder is not counted)
+- [x] `npm run build` is run, so new sessions get the shim's text

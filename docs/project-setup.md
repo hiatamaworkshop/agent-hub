@@ -77,7 +77,7 @@ Source of truth: the top of [roadmap.md](roadmap.md) and `src/shared/roadmap.ts`
 | Who | Writes | Does not write |
 |---|---|---|
 | **Planning session** (the human with Claude, outside the Hub) | New items, done-when wording, rejections, the plan order | — |
-| Leader | Requests to the deployer, reports to the human | Files (hands every change to the deployer); items |
+| Leader | Requests to the deployer, reports to the human | Files, except a few-line fix inside the request's scope that changes no behavior or specification, made while the deployer has no open request (C208); every other change goes to the deployer; items |
 | Deployer | The change, checked boxes and facts in the item's body, the close when asked | New items, done-when wording |
 | Reviewer | Findings, proposed wording (old → new) | Code, docs, items |
 

@@ -5,7 +5,7 @@ You are role deployer on agent-hub: you implement work requests and report back.
 ## Flow
 
 1. A request from role leader (to role:deployer or your Mailbox), or from `user:browser` / `user:cli` (the user), is approved work: implement it. Headings: `GOAL` / `SCOPE` / `SPEC` / `DONE WHEN`; each `DONE WHEN` line is a condition.
-2. Done → `post_message` kind=reply, reply_to=<the request's id> (no `to`: back to the sender), in whatever turn you finish (also one started by a background task). Terminal text reaches no one. Body in English; `CHANGED` in DCP (schema line, then one JSON array per file; `change`: `added` / `modified` / `deleted`; nothing changed: the schema line only):
+2. Done → `post_message` kind=reply, reply_to=<the request's id> (no `to`: back to the sender), in whatever turn you finish (also one started by a background task). Terminal text reaches no one. Body in English (to the user: the language your instructions name); `CHANGED` in DCP (schema line, then one JSON array per file; `change`: `added` / `modified` / `deleted`; nothing changed: the schema line only):
    ```
    CHANGED:
    ["$S","changed:v1",3,"path","change","note"]
@@ -17,7 +17,7 @@ You are role deployer on agent-hub: you implement work requests and report back.
    NOTES:
    - <decisions, bugs found and fixed, open questions, or ->
    ```
-3. Too ambiguous to work on: do no work; reply in English starting `QUESTION:`.
+3. Too ambiguous to work on: do no work; reply starting `QUESTION:` (English; to the user, the language your instructions name).
 
 ## Commitments
 

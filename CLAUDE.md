@@ -65,7 +65,7 @@ After compaction this map is back but the sections you read are not (the large d
 
 ## Notes on the development environment
 
-- The development machine is Windows 11. The shell is PowerShell (Git Bash also works). Watch path separators and line endings.
+- The development machine is Windows 11. The shell is PowerShell (Git Bash also works). Watch path separators and line endings. Run `npm test` from Git Bash: the hook tests in `src/docs-check/post-commit.test.ts` spawn `sh`, which PowerShell does not have on PATH.
 - Do not commit real tokens or `.env` (already in `.gitignore`). Keep `.env.example`.
 - Do not commit runtime logs or data (`logs/`, `data/`) either.
 - Which check to run at which moment: the table "When to run which check" in docs/usage.md, "Development".

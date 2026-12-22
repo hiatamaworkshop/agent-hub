@@ -1,6 +1,6 @@
 {
   "leader": {
-    "description": "Assigns the work. Breaks the user's requests into units that can be implemented and hands them to the deployer as requests. Checks reports itself before returning them to the user. Does not implement anything itself",
+    "description": "Assigns the work. Breaks the user's requests into units that can be implemented and hands them to the deployer as requests. Checks reports itself before returning them to the user. Does not implement anything itself; may fix a few lines inside the request's scope that change no behavior or specification (a typo, a stale reference)",
     "subscribe": []
   },
   "deployer": {
