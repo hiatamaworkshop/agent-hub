@@ -25,6 +25,8 @@ Open items are written as `### C<n>. Title` sections under "Items" at the end (d
 
 In the order they will be taken up. Only items without a status line and blocked items are listed (titles come from the index). Reordering is a human's decision.
 
+- [ ] C208
+
 (Items with a status line are listed under "Items".)
 
 ## P0: One round trip in one session (done 2026-10-16)
@@ -1365,3 +1367,25 @@ Open, for the user to decide:
 - Where the human's token is kept, given the limit above.
 - Whether sending as another Mailbox is in this item or a separate one (for example, `GET /mailboxes` without the `attachmentId`, which `team` and `agent` read to see an attach).
 - What a setup with only `HUB_TOKEN` does after the change (the user's own curl, and hooks already installed in other projects).
+
+### C208. Fix the instruction text the prompt audit found out of step
+
+Raised 2026-12-22 by a prompt audit in the planning session; the user decided to implement it in another session. Found by reading the text and the code; no session was run to see the effect. Line numbers are as of `6671988`. The findings in the user's own global files are kept outside this repository.
+
+- **Language of replies to the user.** `tools/dev/roles/deployer.md` (lines 8 and 20) and `reviewer.md` (line 38) say to write in English. The shim's instructions say to write everything addressed to the user in the `HUB_LANGUAGE` language (`src/shared/language.ts`, C66). Both load together, and the user may send to either role directly (C202). Keep English between agents and add the exception, for example: `Body in English (to the user: the language your instructions name)`. The headings stay in English.
+- **Mailbox name.** `leader.md` line 103 has the literal `agent-hub.deployer`. In another project the Mailbox is `<folder name>.deployer` (docs/project-setup.md §5). Write `<Mailbox>`, as the line for a role that is not connected does.
+- **`npm test` needs `sh`.** CLAUDE.md, "Notes on the development environment", calls PowerShell the shell, but `src/docs-check/post-commit.test.ts` spawns `sh`, and its hook tests failed from PowerShell on 2026-11-23. Say to run `npm test` from Git Bash.
+- **What a message closes.** `post_message` in `src/shim/tools.ts` does not say which requests a message closes (protocol.md §2 "Awaiting reply", C157; `closedBy` in `src/hub/store.ts`); C156 was filed on a wrong guess about it. Proposed text: `A request or reply whose reply_to names an open request closes that request only. Without reply_to, or when reply_to names no open request from that party, it closes every open request from that party. A notice without reply_to closes nothing.` The `body` parameter's description is only `body`; say that it is delivered as is, and that the whole message must be 1 MB or smaller.
+
+- **The leader may make small adjustments itself** (decided 2026-12-22, the user). `leader.md` line 5 sends every change to the deployer, "however small"; the rule came from a run where the leader implemented a whole request itself (design.md, the entry that ends in "The fix: added to `leader.md`"). That stays barred. What is allowed, as the planning session reads the decision: while checking the deployer's reply, a fix of a few lines inside the request's SCOPE that changes no behavior or specification (a typo, wording, a stale reference). The leader makes it only when the deployer has no open request, since they share one tree; runs the tests again; and names it in the report. Implementing a request, code behavior, done-when wording and filing items stay where they are. The review comes after the adjustment, so the reviewer reads it too.
+
+#### Done when
+- [ ] `deployer.md` (the reply and the `QUESTION:` reply) and `reviewer.md` (the reply format) say English between agents and, to the user, the language the instructions name, with the headings unchanged
+- [ ] `leader.md` names no fixed Mailbox in the run's stop line, and the file is not larger than its current 13,500 bytes
+- [ ] `leader.md` allows the small adjustment as described above, with its limits (inside SCOPE, no behavior or specification change, no open deployer request, tests again, named in the report), and still sends everything else to the deployer
+- [ ] The other places that say the leader edits nothing agree with it: `roles.example.json` ("Does not implement anything itself"), docs/project-setup.md §4, design.md where it states the rule; docs/conventions-log.md has a line for the change
+- [ ] CLAUDE.md says to run `npm test` from Git Bash, and why
+- [ ] `post_message`'s description says which open requests a message closes, in line with protocol.md §2, and `body`'s description says it is delivered as is and gives the 1 MB limit
+- [ ] A test in `src/shim/` checks the closing rule in the description
+- [ ] `npm test`, `npm run typecheck` and `npm run docs:check` pass (the item's own close reminder is not counted)
+- [ ] `npm run build` is run, so new sessions get the shim's text
