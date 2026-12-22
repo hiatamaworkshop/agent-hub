@@ -1350,3 +1350,18 @@ Raised 2026-11-25 with C196. If Claude Code registers a channel server that nego
 Status: held(after C11; the shape of `CHANGED` is not declared yet)
 
 Split from C123 on 2026-11-29. A deployer's reply whose `CHANGED` lists `src/` but no `docs/` is a likely case of docs falling behind (design.md §3.12, layer 1). Whether it is read by the Hub (once C11 declares message shapes) or by the leader's checking steps is open.
+
+### C207. Keep an agent from sending as the human
+Status: proposed
+
+Raised 2026-12-22 by a harness audit in the planning session, from reading the code (not tried on a running Hub). The role files treat a request from `user:browser` / `user:cli` as approved work, and a run's commits and a close rest on the user's word. The Hub gives `user:cli` to any request that has the Bearer token and no `X-Hub-Attachment` (`senderOf` in `src/hub/app.ts`, protocol.md §2), and every session started by `team` / `agent` has that token in its environment, for the hooks (`src/team/agent.ts`). So an agent with a shell can write the user's word itself, for example after a prompt injection. With the same token it can also read another Mailbox's `attachmentId` from `GET /mailboxes` and send as that Mailbox. design.md §4 says the sender cannot forge `from`; that does not hold for a holder of the token.
+
+Proposed direction: two tokens. The one the sessions, the shim and the hooks get can attach, read and post Events, and a message sent with it needs an Attachment, so it never becomes `user:cli`. The human's token opens the browser's session and sends as `user:cli`.
+
+The limit: a session runs as the same OS user and can read agent-hub's `.env`, so two tokens stored there stop a mistake and a simple injection, not an agent that goes looking for the human's token.
+
+Open, for the user to decide:
+- Whether this is worth it on a one-person machine, or design.md §4 should only state the trust the shared token carries.
+- Where the human's token is kept, given the limit above.
+- Whether sending as another Mailbox is in this item or a separate one (for example, `GET /mailboxes` without the `attachmentId`, which `team` and `agent` read to see an attach).
+- What a setup with only `HUB_TOKEN` does after the change (the user's own curl, and hooks already installed in other projects).
