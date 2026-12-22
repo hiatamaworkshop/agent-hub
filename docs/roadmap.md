@@ -25,8 +25,6 @@ Open items are written as `### C<n>. Title` sections under "Items" at the end (d
 
 In the order they will be taken up. Only items without a status line and blocked items are listed (titles come from the index). Reordering is a human's decision.
 
-- [ ] C208
-
 (Items with a status line are listed under "Items".)
 
 ## P0: One round trip in one session (done 2026-10-16)
@@ -723,6 +721,11 @@ In the order they will be taken up. Only items without a status line and blocked
   - Checked: `npm test` 883 pass, 0 fail (3 of 4 runs; one run failed one assertion, not identified, the change being docs and a probe only); `docs:check` 0 errors.
   - Not checked: the escape, `meta` and question cases on `2026-07-28` (nothing delivered to look at); no reviewer read it.
   - Review (C204 batch 3, 2026-12-19): a session with no part in the work read the item against main @ `0ee90eb`; done-when met, no finding. Pre-existing note, fixed: docs/proofs.md D17 still listed a real client other than Claude Code as left out, though §6.1ai (Antigravity) shows the shim choosing the `inbox()` path by the name; the row now cites it.
+- [x] C208 Fix the instruction text the prompt audit found out of step (2026-12-22, closed on the user's word; no review)
+  - Raised 2026-12-22 by a prompt audit in the planning session; done the same day in the planning session, without the Hub. Commit `820db09`.
+  - Changed: `tools/dev/roles/deployer.md` and `reviewer.md` (English between agents, the user's language to the user, headings unchanged), `leader.md` (`<Mailbox>` in the run's stop line; the leader may fix a few lines inside SCOPE that change no behavior or specification, while the deployer has no open request, rerun the tests and name it in `VERIFIED`; 13,499 bytes, so the duplicate "send the report before ending the turn" and "In a run: no mid-run reply" lines and a few examples were cut), `roles.example.json`, docs/project-setup.md §4, design.md §6.1r, conventions-log.md, CLAUDE.md (`npm test` from Git Bash), `src/shim/tools.ts` (`post_message` says which open requests a message closes, and `body` is delivered as is, 1 MB or smaller), `src/shim/tools.test.ts`.
+  - Checked: `npm test` 950/950 from Git Bash; `typecheck`, `build` and `docs:check` pass.
+  - Not checked: no reviewer read it; no team has run on the changed role files, so the leader's small adjustment and the language wording are not seen in a run.
 - [x] C206 Count review debt whatever wording a Japanese closed line uses (2026-12-20, closed after the review)
   - Raised 2026-12-20 from dcp-lighthouse: five items closed with no review, `review debt: 1` printed, because four say `レビューは無し`. Done in the planning session at the user's request.
   - Changed: `src/shared/roadmap.ts` (`NO_REVIEW` also reads `レビュー無し` / `レビューはなし` / `レビューは無し`, `REVIEWED` also `レビュー済` / `レビューは済み`), `src/shared/roadmap.test.ts`, `tools/dev/roles/leader.md` (the closing request names the ledger's word; still within C205's cap), design.md §3.15 mapping table, conventions-log.md.
@@ -1367,27 +1370,3 @@ Open, for the user to decide:
 - Where the human's token is kept, given the limit above.
 - Whether sending as another Mailbox is in this item or a separate one (for example, `GET /mailboxes` without the `attachmentId`, which `team` and `agent` read to see an attach).
 - What a setup with only `HUB_TOKEN` does after the change (the user's own curl, and hooks already installed in other projects).
-
-### C208. Fix the instruction text the prompt audit found out of step
-
-Raised 2026-12-22 by a prompt audit in the planning session; the user decided to implement it in another session. Found by reading the text and the code; no session was run to see the effect. Line numbers are as of `6671988`. The findings in the user's own global files are kept outside this repository.
-
-- **Language of replies to the user.** `tools/dev/roles/deployer.md` (lines 8 and 20) and `reviewer.md` (line 38) say to write in English. The shim's instructions say to write everything addressed to the user in the `HUB_LANGUAGE` language (`src/shared/language.ts`, C66). Both load together, and the user may send to either role directly (C202). Keep English between agents and add the exception, for example: `Body in English (to the user: the language your instructions name)`. The headings stay in English.
-- **Mailbox name.** `leader.md` line 103 has the literal `agent-hub.deployer`. In another project the Mailbox is `<folder name>.deployer` (docs/project-setup.md §5). Write `<Mailbox>`, as the line for a role that is not connected does.
-- **`npm test` needs `sh`.** CLAUDE.md, "Notes on the development environment", calls PowerShell the shell, but `src/docs-check/post-commit.test.ts` spawns `sh`, and its hook tests failed from PowerShell on 2026-11-23. Say to run `npm test` from Git Bash.
-- **What a message closes.** `post_message` in `src/shim/tools.ts` does not say which requests a message closes (protocol.md §2 "Awaiting reply", C157; `closedBy` in `src/hub/store.ts`); C156 was filed on a wrong guess about it. Proposed text: `A request or reply whose reply_to names an open request closes that request only. Without reply_to, or when reply_to names no open request from that party, it closes every open request from that party. A notice without reply_to closes nothing.` The `body` parameter's description is only `body`; say that it is delivered as is, and that the whole message must be 1 MB or smaller.
-
-- **The leader may make small adjustments itself** (decided 2026-12-22, the user). `leader.md` line 5 sends every change to the deployer, "however small"; the rule came from a run where the leader implemented a whole request itself (design.md, the entry that ends in "The fix: added to `leader.md`"). That stays barred. What is allowed, as the planning session reads the decision: while checking the deployer's reply, a fix of a few lines inside the request's SCOPE that changes no behavior or specification (a typo, wording, a stale reference). The leader makes it only when the deployer has no open request, since they share one tree; runs the tests again; and names it in the report. Implementing a request, code behavior, done-when wording and filing items stay where they are. The review comes after the adjustment, so the reviewer reads it too.
-
-Done 2026-12-22 in the planning session without the Hub, by the user's word. `npm test` 950/950 (Git Bash), `typecheck`, `build` and `docs:check` (0 errors, 0 warnings) pass; `leader.md` is 13,499 bytes (to fit the small-adjustment text, the duplicate "send the report before ending the turn" and "In a run: no mid-run reply" lines and a few examples were cut). Not reviewed; the close waits for the user's word.
-
-#### Done when
-- [x] `deployer.md` (the reply and the `QUESTION:` reply) and `reviewer.md` (the reply format) say English between agents and, to the user, the language the instructions name, with the headings unchanged
-- [x] `leader.md` names no fixed Mailbox in the run's stop line, and the file is not larger than its current 13,500 bytes
-- [x] `leader.md` allows the small adjustment as described above, with its limits (inside SCOPE, no behavior or specification change, no open deployer request, tests again, named in the report), and still sends everything else to the deployer
-- [x] The other places that say the leader edits nothing agree with it: `roles.example.json` ("Does not implement anything itself"), docs/project-setup.md §4, design.md where it states the rule; docs/conventions-log.md has a line for the change
-- [x] CLAUDE.md says to run `npm test` from Git Bash, and why
-- [x] `post_message`'s description says which open requests a message closes, in line with protocol.md §2, and `body`'s description says it is delivered as is and gives the 1 MB limit
-- [x] A test in `src/shim/` checks the closing rule in the description
-- [x] `npm test`, `npm run typecheck` and `npm run docs:check` pass (the item's own close reminder is not counted)
-- [x] `npm run build` is run, so new sessions get the shim's text
