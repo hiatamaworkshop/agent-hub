@@ -7,8 +7,8 @@ For the background of the terms and the model, see design.md §3.3 (Mailbox and 
 
 - Base URL: `http://127.0.0.1:<port>` (default `7777`, changed with `HUB_PORT`)
 - Authentication: required on every endpoint (except serving the UI's static files, `/` and `/shared/card-state.js`).
-  - shim / hooks: `Authorization: Bearer <token>`.
-  - Browser: a cookie. `GET /?token=<token>` checks the token, sets an `HttpOnly; SameSite=Strict` cookie and redirects to `/`.
+  - shim / hooks: `Authorization: Bearer <token>`. `HUB_USER_TOKEN` (optional, C207) is a second Bearer token for the human: with it set, `HUB_TOKEN` cannot send a Message without an Attachment (403 `user_token_required`, §2 `from`).
+  - Browser: a cookie. `GET /?token=<token>` (the user token when `HUB_USER_TOKEN` is set, else `HUB_TOKEN`) checks the token, sets an `HttpOnly; SameSite=Strict` cookie and redirects to `/`.
     A state-changing request authenticated by cookie gets 403 unless its `Origin` is the Hub's own origin.
   - No or wrong authentication is 401. If there is an `Authorization` header it takes precedence over the cookie and decides on its own.
   - The cookie's value is not the token itself but a value derived from it.
@@ -143,8 +143,8 @@ For the background of the terms and the model, see design.md §3.3 (Mailbox and 
 - `from`: **set by the Hub**. Ignored if the request contains it. Decided as follows.
   - Cookie authentication (browser): `user:browser`
   - Bearer + `X-Hub-Attachment: <attachmentId>` (shim): that Attachment's Mailbox and role. An Attachment that does not exist is 404
-  - Bearer only (curl and the like): `user:cli`
-  - This records how the request authenticated, not who is behind it: a holder of the token can attach as any Mailbox, send without an Attachment as `user:cli`, and compute the cookie (design.md §4; C207 narrows it for those who opt in).
+  - Bearer only (curl and the like): `user:cli`. With `HUB_USER_TOKEN` set, only that token gives this; `HUB_TOKEN` without an Attachment is 403 `user_token_required`, on `POST /messages` and `POST /messages/:id/forward` (C207)
+  - This records how the request authenticated, not who is behind it: a holder of the token can attach as any Mailbox, send without an Attachment as `user:cli`, and compute the cookie (design.md §4); setting `HUB_USER_TOKEN` narrows it.
 - `to`: may be omitted if there is `replyTo`; the original message's `from` (`user:browser`, `mailbox:rev-a`) becomes the address.
 - `to.type = user`: delivered to no Mailbox; shown only in the UI (the address for replies to the browser, symmetric with `from`).
   `id` is limited to `browser` / `cli`, the same as the senders the Hub sets; anything else is 400 (so a send that picked the wrong type when it meant `mailbox` is not accepted).

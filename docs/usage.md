@@ -2,7 +2,7 @@
 
 Reference for running agent-hub day to day. The first start (setup, Hub, one session, a round trip) is in the [README](../README.md).
 
-Sections: [Reading the cards](#reading-the-cards-in-the-browser-state-and-backlog) · [Custom commands](#custom-commands) · [Pasting images](#pasting-images) · [Hooks](#show-question-waits-permission-waits-and-turn-ends-in-the-browser-hooks) · [Forward](#carry-an-agents-output-to-another-agent-forward) · [Subscriptions](#subscribing-once-per-mailbox-is-enough) · [Takeover](#replacing-an-agent-takeover) · [Deleting Mailboxes](#deleting-mailboxes-you-no-longer-use) · [Retention](#message-retention-and-deletion) · [Teams](#try-a-round-trip-between-roles-with-two-agents-leader--deployer) · [Items](#request-work-from-roadmap-items-items) · [roles.json](#role-definitions-rolesjson) · [hub.config.json](#hub-settings-hubconfigjson) · [HUB_LANGUAGE](#the-language-agents-write-to-the-human-in-hub_language) · [inbox](#using-it-with-agents-other-than-claude-code-inbox) · [curl](#using-curl-notes-for-windows) · [Start warnings](#start-warnings-logsstart-warningsjsonl) · [Hub log](#hub-log-outside-docker-logshublog) · [Development](#development)
+Sections: [Reading the cards](#reading-the-cards-in-the-browser-state-and-backlog) · [Custom commands](#custom-commands) · [Pasting images](#pasting-images) · [Hooks](#show-question-waits-permission-waits-and-turn-ends-in-the-browser-hooks) · [Forward](#carry-an-agents-output-to-another-agent-forward) · [Subscriptions](#subscribing-once-per-mailbox-is-enough) · [Takeover](#replacing-an-agent-takeover) · [Deleting Mailboxes](#deleting-mailboxes-you-no-longer-use) · [Retention](#message-retention-and-deletion) · [Teams](#try-a-round-trip-between-roles-with-two-agents-leader--deployer) · [Items](#request-work-from-roadmap-items-items) · [roles.json](#role-definitions-rolesjson) · [hub.config.json](#hub-settings-hubconfigjson) · [HUB_LANGUAGE](#the-language-agents-write-to-the-human-in-hub_language) · [inbox](#using-it-with-agents-other-than-claude-code-inbox) · [HUB_USER_TOKEN](#separating-the-humans-token-hub_user_token) · [curl](#using-curl-notes-for-windows) · [Start warnings](#start-warnings-logsstart-warningsjsonl) · [Hub log](#hub-log-outside-docker-logshublog) · [Development](#development)
 
 ## Reading the cards in the browser (state and backlog)
 
@@ -377,6 +377,15 @@ The shim looks at the client name that arrives in MCP's initialize and switches 
 - If Claude Code is started without the channel, the client name is still `claude-code`, so messages are pushed, but they are silently dropped and become read. Always add `--dangerously-load-development-channels server:agent-hub` with Claude Code.
   The number of messages handed over without confirmed receipt (fetching with `inbox`, or the session sending a request or reply afterwards) shows on the browser's card as `N handed, unconfirmed`. A session without the channel also confirms by sending a request or reply, so this count is only a guide for "while it has not sent anything". If they seem not to have arrived, ask that session to "check agent-hub's inbox with unconfirmed: true" to fetch them again (protocol.md §4).
 
+## Separating the human's token (HUB_USER_TOKEN)
+
+By default one token, `HUB_TOKEN`, is every caller: the browser, your curl, and every session `team` / `agent` starts (its hooks need it). A holder of it can send as `user:cli` and so write "the user's word" that the roles act on (design.md §4). `HUB_USER_TOKEN` is an opt-in second token for you alone (C207).
+
+- **Set it** (16 characters or more, different from `HUB_TOKEN`) in the terminal that starts the Hub, or the one that runs `docker compose up` (compose passes it through): PowerShell `$env:HUB_USER_TOKEN = "…"`, cmd `set HUB_USER_TOKEN=…`. **Not in `.env`**: a session can read that file.
+- **With it set**: only it opens the UI (`/?token=<it>` once; the cookie then stays) and only it sends as `user:cli` without an Attachment (your own curl: `Authorization: Bearer <HUB_USER_TOKEN>`). `HUB_TOKEN` still attaches, reads, posts Events and sends the index, and sends as a Mailbox with its Attachment; a send without one is 403 `user_token_required`. The Hub prints no UI URL with a token and `team` prints one without a token; the Hub never prints the user token, and `team` / `agent` leave it out of every session's environment.
+- **Without it**: nothing changes, and the Hub's log says so at start. Hooks already installed in other projects keep working either way.
+- **The limit**: a session runs as the same OS user, so it can read the Hub's environment and your shell's. This stops a mistake and a simple injection (a session that pastes `$HUB_TOKEN` into a curl), not an agent that goes looking for your token.
+
 ## Using curl (notes for Windows)
 
 ```powershell
@@ -388,7 +397,7 @@ curl on Windows does not send non-ASCII command-line arguments (such as Japanese
 When following a running team through the API (the same when an agent watches it):
 - `limit` of `GET /messages` counts from the oldest, so fetch new ones with `after=<seq>`. `after` does not include that seq. If you read `lastSeq` right after a human sent something, that Message is already included, so take `after` from the value read before sending.
 - `GET /events?limit=N` cannot filter by Mailbox. Filter by `mailbox` on your side, and see what happened from `payload.notification_type` (permission waits, idle) and `last_assistant_message` (the final answer at a turn end). `cursor` in `GET /mailboxes` is where handing over has reached.
-- Messages sent from curl show as `user:cli`, distinguished from those from the browser (`browser`).
+- Messages sent from curl show as `user:cli`, distinguished from those from the browser (`browser`). With `HUB_USER_TOKEN` set, send them with that token (see above).
 - The compose Hub runs from the built image. After changing the Hub's code, `docker compose up -d --build` is needed (`restart` alone keeps the old image). After rebuilding, shims attach again by themselves.
 
 ## Start warnings (logs/start-warnings.jsonl)

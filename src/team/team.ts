@@ -17,6 +17,7 @@ import { statusCommand } from './status.js'
 import { checkClaudeVersion, emptyOutcome, parseVersion, recordResult, recordStart, splitByConnection, type StartOutcome, versionWarnedBefore } from './startlog.js'
 import { ask } from './prompt.js'
 import { commandLine } from './quote.js'
+import { userTokenUiLine } from './session-env.js'
 import { openTab, TMUX_SESSION, type Opener } from './tabs.js'
 import { projectReviewerConnected, startSummaryLines, usageDocPath } from './summary-lines.js'
 
@@ -140,6 +141,8 @@ interface Mailbox { name: string; role?: string | null; project?: string | null;
 // A start always leaves its result line (C88), also when it stops early: the outcome is filled in as the start goes, and the finally writes it
 // Ctrl+C or a closed terminal while `team` runs writes the line with what was recorded so far, then exits (C116)
 export async function runTeam(o: TeamOptions): Promise<number> {
+  // The tabs it opens inherit this environment, and a session can read it: the human's token stays out of it (C207)
+  delete process.env.HUB_USER_TOKEN
   const startTime = new Date().toISOString()
   const outcome = emptyOutcome()
   const offSignals = onStartSignals((signal) => recordResult(startTime, o.projectDir, interrupted(outcome, signal)))
@@ -347,7 +350,11 @@ async function teamStart(o: TeamOptions, startTime: string, outcome: StartOutcom
 // The page's project value for a folder (normalizeProjectPath, the same as `projectKey` in public/index.html).
 // It goes in the #fragment: the Hub redirects `/?token=` to `/` and drops the other query parameters, and a fragment is kept across the redirect (C72)
 export function uiUrl(hubUrl: string, token: string, projectDir: string): string {
-  return `${hubUrl}/?token=${token}#project=${encodeURIComponent(normalizeProjectPath(projectDir))}`
+  return `${hubUrl}/?token=${token}#${uiFragment(projectDir)}`
+}
+
+export function uiFragment(projectDir: string): string {
+  return `project=${encodeURIComponent(normalizeProjectPath(projectDir))}`
 }
 
 // Print the UI's URL only when the token gets through to the Hub
@@ -357,7 +364,13 @@ export async function printUiUrl(hubUrl: string, token: string, projectDir: stri
   if (!token) { console.log('No HUB_TOKEN, so the UI URL cannot be built (check .env)'); return }
   try {
     const r = await fetch(`${hubUrl}/mailboxes`, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(3000) })
-    if (r.ok) { console.log(`UI: ${uiUrl(hubUrl, token, projectDir)}`); return }
+    if (r.ok) {
+      // A Hub with HUB_USER_TOKEN set refuses HUB_TOKEN at `/?token=` (C207): print the URL without a token then
+      const probe = await fetch(`${hubUrl}/?token=${encodeURIComponent(token)}`, { redirect: 'manual', signal: AbortSignal.timeout(3000) })
+      if (probe.status === 401) console.log(userTokenUiLine(hubUrl, projectDir, uiFragment(projectDir)))
+      else console.log(`UI: ${uiUrl(hubUrl, token, projectDir)}`)
+      return
+    }
     if (r.status === 401) {
       if (tokenFromEnv) console.warn(`WARNING: ${refusedTokenMessage(true)}`)
       else console.warn('WARNING: HUB_TOKEN in .env does not match the Hub. The UI URL is in the Hub\'s log (with compose: docker compose logs hub)')

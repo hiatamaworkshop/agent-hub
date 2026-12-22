@@ -9,7 +9,12 @@ import { hookState, hookTemplate, runHooks, writeMissingHooks } from './hooks.js
 import { envSetting, hubRolesFile, ROOT } from './env.js'
 import { parse } from './options.js'
 import { commandLine, quoteForPlatform } from './quote.js'
-import { hooksForStart, noTokenOutcome, uiUrl } from './team.js'
+import { serve, type ServerType } from '@hono/node-server'
+import { createApp } from '../hub/app.js'
+import { Hub } from '../hub/hub.js'
+import { Store } from '../hub/store.js'
+import { hooksForStart, noTokenOutcome, printUiUrl, uiFragment, uiUrl } from './team.js'
+import { sessionEnv, userTokenUiLine, withoutUserToken } from './session-env.js'
 import { detectOpener, launchFor, wtSeparatorError } from './tabs.js'
 
 const tmp = () => mkdtempSync(join(tmpdir(), 'agent-hub-team-'))
@@ -261,4 +266,37 @@ test('team start hooks: --no-hooks only warns and writes nothing; a file that is
 test('noTokenOutcome: without a token the print opener is printed and a tab opener is started (C100, C115)', () => {
   assert.equal(noTokenOutcome('print'), 'printed')
   for (const opener of ['wt', 'window', 'terminal', 'tmux']) assert.equal(noTokenOutcome(opener), 'started')
+})
+
+test('a session\'s environment never has HUB_USER_TOKEN, and the UI line for a user-token Hub has no token (C207)', () => {
+  const env = sessionEnv({ PATH: 'p', HUB_USER_TOKEN: 'human-secret', HUB_TOKEN: 'old' }, { HUB_TOKEN: 'agent', HUB_ROLE: 'leader' })
+  assert.equal(env.HUB_USER_TOKEN, undefined)
+  assert.equal(env.HUB_TOKEN, 'agent')
+  assert.equal(env.PATH, 'p')
+  assert.equal(withoutUserToken({ HUB_USER_TOKEN: 'x', A: '1' }).HUB_USER_TOKEN, undefined)
+  const line = userTokenUiLine('http://127.0.0.1:7777', 'C:\\w', uiFragment('C:\\w'))
+  assert.match(line, /HUB_USER_TOKEN/)
+  assert.ok(!line.includes('?token=agent') && !/token=[A-Za-z0-9]{8,}/.test(line))
+})
+
+test('printUiUrl: against a Hub with a user token it prints no token, against one without it prints the old URL (C207)', async () => {
+  const TOKEN = 'agent-token-0123456789'
+  const lines: string[] = []
+  const orig = console.log
+  for (const userToken of ['human-token-0123456789', undefined]) {
+    const app = createApp({ hub: new Hub(new Store()), token: TOKEN, ...(userToken ? { userToken } : {}), uiHtml: async () => '<html></html>' })
+    const server = await new Promise<ServerType>((resolve) => { const s = serve({ fetch: app.fetch, hostname: '127.0.0.1', port: 0 }, () => resolve(s)) })
+    const port = (server.address() as { port: number }).port
+    lines.length = 0
+    console.log = (...a: unknown[]) => { lines.push(a.join(' ')) }
+    try { await printUiUrl(`http://127.0.0.1:${port}`, TOKEN, 'C:\\w') } finally { console.log = orig }
+    server.close()
+    const out = lines.join('\n')
+    if (userToken) {
+      assert.ok(!out.includes(TOKEN) && !out.includes('?token=' + TOKEN), out)
+      assert.match(out, /HUB_USER_TOKEN/)
+    } else {
+      assert.match(out, new RegExp(`/\\?token=${TOKEN}#project=`))
+    }
+  }
 })

@@ -5,7 +5,8 @@ import { getCookie } from 'hono/cookie'
 
 export const COOKIE_NAME = 'hub_session'
 
-export type AuthKind = 'bearer' | 'cookie'
+// 'user-bearer': a Bearer that may send as the human (HUB_USER_TOKEN, or HUB_TOKEN while no user token is set). 'bearer': HUB_TOKEN once HUB_USER_TOKEN is set (C207)
+export type AuthKind = 'bearer' | 'user-bearer' | 'cookie'
 export type AuthEnv = { Variables: { auth: AuthKind } }
 
 function same(a: string, b: string): boolean {
@@ -20,14 +21,32 @@ export class Auth {
   // cookie にはトークンそのものではなく派生値を入れる
   readonly cookieValue: string
   private readonly token: string
+  private readonly userToken: string | null
 
-  constructor(token: string) {
+  // userToken (C207): the human's own token. When it is set, the cookie and `?token=` come from it alone, and a Bearer HUB_TOKEN is not the human
+  constructor(token: string, userToken?: string | null) {
     this.token = token
-    this.cookieValue = createHmac('sha256', token).update('agent-hub browser session').digest('base64url')
+    this.userToken = userToken || null
+    this.cookieValue = createHmac('sha256', this.userToken ?? token).update('agent-hub browser session').digest('base64url')
   }
 
-  checkToken(t: string | undefined): boolean {
-    return t !== undefined && same(t, this.token)
+  get userTokenSet(): boolean {
+    return this.userToken !== null
+  }
+
+  // A Bearer token: which kind it is, or null when it matches neither
+  bearerKind(t: string | undefined): 'bearer' | 'user-bearer' | null {
+    if (t === undefined) return null
+    if (this.userToken !== null) {
+      if (same(t, this.userToken)) return 'user-bearer'
+      return same(t, this.token) ? 'bearer' : null
+    }
+    return same(t, this.token) ? 'user-bearer' : null
+  }
+
+  // `?token=` of the UI: the user token when one is set, else HUB_TOKEN
+  checkUiToken(t: string | undefined): boolean {
+    return t !== undefined && same(t, this.userToken ?? this.token)
   }
 
   // Authorization があればそれだけで判定する (誤ったトークンを cookie で救わない)
@@ -36,8 +55,9 @@ export class Auth {
       const header = c.req.header('authorization')
       if (header !== undefined) {
         const m = /^Bearer\s+(.+)$/i.exec(header)
-        if (!m || !this.checkToken(m[1])) return c.json({ error: 'unauthorized' }, 401)
-        c.set('auth', 'bearer')
+        const kind = m ? this.bearerKind(m[1]) : null
+        if (kind === null) return c.json({ error: 'unauthorized' }, 401)
+        c.set('auth', kind)
         return next()
       }
       const cookie = getCookie(c, COOKIE_NAME)

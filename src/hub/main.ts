@@ -10,6 +10,7 @@ import { HubLogFile, installExitHandlers, resolveHubLogFile, teeConsole } from '
 import { Hub } from './hub.js'
 import { IndexStore } from './indexes.js'
 import { loadConfig } from './config.js'
+import { uiLine, userTokenProblem, USER_TOKEN_NOT_SET_WARNING } from './user-token.js'
 import { loadRoles, RolesError, type Roles } from './roles.js'
 import { SettingsStore } from './settings.js'
 import { Store } from './store.js'
@@ -21,7 +22,7 @@ const ROOT = fileURLToPath(new URL('../..', import.meta.url))
 // Outside Docker, the console output is also kept in logs/hub.log (C143), or in HUB_LOG_FILE when it is set (C158). Docker keeps its output in `docker logs` and is left as it is.
 // The file is installed before anything else prints, so the start's warnings are in it too
 if (!existsSync('/.dockerenv')) {
-  const log = new HubLogFile(resolveHubLogFile(ROOT, process.env.HUB_LOG_FILE), [process.env.HUB_TOKEN ?? ''])
+  const log = new HubLogFile(resolveHubLogFile(ROOT, process.env.HUB_LOG_FILE), [process.env.HUB_TOKEN ?? '', process.env.HUB_USER_TOKEN ?? ''])
   teeConsole(log)
   installExitHandlers(log)
   log.write(`[hub] start: pid ${process.pid}, node ${process.version}`)
@@ -33,12 +34,21 @@ for (const name of envOverrides(ROOT)) console.warn(`[hub] WARNING: ${overrideWa
 const host = process.env.HUB_HOST ?? '127.0.0.1'
 const port = Number(process.env.HUB_PORT ?? 7777)
 const token = process.env.HUB_TOKEN ?? ''
+const userToken = process.env.HUB_USER_TOKEN || undefined
 const dataDir = resolve(process.env.HUB_DATA_DIR ?? join(ROOT, 'data'))
 
 if (token.length < 16) {
   console.error('Set HUB_TOKEN (16 characters or more) in .env or in the environment. See .env.example')
   process.exit(1)
 }
+// The human's own token (C207). Unset keeps the old behavior and says so; equal to HUB_TOKEN stops the start
+const userTokenError = userTokenProblem(token, userToken)
+if (userTokenError) {
+  console.error(userTokenError)
+  process.exit(1)
+}
+if (!userToken) console.warn(`[hub] WARNING: ${USER_TOKEN_NOT_SET_WARNING}`)
+else console.log('[hub] HUB_USER_TOKEN is set: only it sends as the human and opens the UI; HUB_TOKEN needs an Attachment to send')
 if (!['127.0.0.1', '::1', 'localhost'].includes(host)) {
   // Docker 内の 0.0.0.0 は想定どおり。その場合は公開側を 127.0.0.1:<port> に限定すること
   console.warn(`[hub] HUB_HOST=${host} also binds to a non-loopback address. Make sure it cannot be reached from outside`)
@@ -120,6 +130,7 @@ const hub = new Hub(store, {
 const app = createApp({
   hub,
   token,
+  ...(userToken ? { userToken } : {}),
   settings,
   files,
   indexes,
@@ -158,5 +169,5 @@ setInterval(purge, 60 * 60 * 1000).unref()
 serve({ fetch: app.fetch, hostname: host, port }, (info) => {
   const shown = host === '0.0.0.0' || host === '::' ? '127.0.0.1' : host
   console.log(`[hub] listening on ${info.address}:${info.port} (data: ${dataDir}, lastSeq: ${store.lastSeq})`)
-  console.log(`[hub] UI: http://${shown}:${info.port}/?token=${token}`)
+  console.log(uiLine(shown, info.port, token, userToken))
 })

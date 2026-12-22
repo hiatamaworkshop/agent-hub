@@ -17,6 +17,8 @@ import { defaultConfig, type ConfigResult } from './config.js'
 export interface AppOptions {
   hub: Hub
   token: string
+  // The human's own token (HUB_USER_TOKEN, C207). Unset: HUB_TOKEN may send as the human, as before
+  userToken?: string
   // UI の HTML。null なら未配置
   uiHtml: () => Promise<string | null>
   heartbeatMs?: number
@@ -96,7 +98,7 @@ async function withMeta(input: PostMessageInput, files: FileStore | undefined): 
 
 export function createApp(opts: AppOptions) {
   const { hub } = opts
-  const auth = new Auth(opts.token)
+  const auth = new Auth(opts.token, opts.userToken)
   const heartbeatMs = opts.heartbeatMs ?? 30_000
   const app = new Hono<AuthEnv>()
 
@@ -114,7 +116,7 @@ export function createApp(opts: AppOptions) {
     c.header('Referrer-Policy', 'no-referrer')
     const token = c.req.query('token')
     if (token !== undefined) {
-      if (!auth.checkToken(token)) return c.text('invalid token', 401)
+      if (!auth.checkUiToken(token)) return c.text('invalid token', 401)
       setCookie(c, COOKIE_NAME, auth.cookieValue, { httpOnly: true, sameSite: 'Strict', path: '/' })
       return c.redirect('/', 302)
     }
@@ -150,7 +152,12 @@ export function createApp(opts: AppOptions) {
   const senderOf = (c: Context<AuthEnv>): Sender => {
     if (c.get('auth') === 'cookie') return BROWSER
     const attachmentId = c.req.header('x-hub-attachment')
-    return attachmentId ? hub.senderOf(attachmentId) : CLI
+    if (attachmentId) return hub.senderOf(attachmentId)
+    // With a user token set, HUB_TOKEN alone is not the human (C207)
+    if (c.get('auth') === 'bearer') {
+      throw new HubError(403, 'user_token_required', 'a message without an Attachment is the human\'s: send it with HUB_USER_TOKEN, or attach and send with X-Hub-Attachment')
+    }
+    return CLI
   }
 
   app.post('/messages', limited(1024 * 1024, 'payload_too_large', 'message must be 1 MB or smaller'), async (c) => {

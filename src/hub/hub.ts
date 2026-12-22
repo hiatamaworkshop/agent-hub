@@ -7,11 +7,11 @@ import type { Store } from './store.js'
 
 // details は本文に足す項目 (C181: 409 project_mismatch の holder / refused / graceMs)。code と message は変えない
 export class HubError extends Error {
-  readonly status: 400 | 404 | 409
+  readonly status: 400 | 403 | 404 | 409
   readonly code: string
   readonly details: Record<string, unknown>
 
-  constructor(status: 400 | 404 | 409, code: string, message: string, details: Record<string, unknown> = {}) {
+  constructor(status: 400 | 403 | 404 | 409, code: string, message: string, details: Record<string, unknown> = {}) {
     super(message)
     this.status = status
     this.code = code

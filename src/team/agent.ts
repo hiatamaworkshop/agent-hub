@@ -11,6 +11,7 @@ import { checkClaudeCli, checkoutWarnings, claudeCommand, hookWarning, spawnArgs
 import { envSetting, hubRolesFile, readRoleNames, ROOT } from './env.js'
 import { checkClaudeVersion, emptyOutcome, recordResult, recordStart, type RoleRef, type StartOutcome } from './startlog.js'
 import { waitForEnter } from './prompt.js'
+import { sessionEnv } from './session-env.js'
 
 export interface AgentOptions {
   role: string
@@ -335,7 +336,7 @@ async function startRole(
   const s = spawnArgs(cmd, claudeArgs(o, ROOT, mcpConfig, filesDir))
   // The HTTP hooks expand Authorization from HUB_TOKEN and do not read .env, so pass it. HUB_MAILBOX goes into the hooks' X-Hub-Mailbox header
   const token = envSetting('HUB_TOKEN', '')
-  const env = { ...process.env, HUB_ROLE: o.role, HUB_MAILBOX: mailbox, HUB_TOKEN: token }
+  const env = sessionEnv(process.env, { HUB_ROLE: o.role, HUB_MAILBOX: mailbox, HUB_TOKEN: token })
   // The attach is watched only when `agent` is on its own with a token (C100). `before` is the Attachment held before claude starts,
   // so a new id is read as this start's attach
   const watch = !o.fromTeam && token !== ''

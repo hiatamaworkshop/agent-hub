@@ -12,6 +12,8 @@ services:
       # The container listens on the same port, so the UI URL in the log can be opened from the host
       HUB_PORT: ${HUB_PORT:-7777}
       HUB_DATA_DIR: /data
+      # The human's own token (C207): passed through from the shell that runs compose, never from .env (usage.md, "Separating the human's token"). Empty means not set
+      HUB_USER_TOKEN: ${HUB_USER_TOKEN:-}
       HUB_ROLES_FILE: /host/roles.json
       HUB_CONFIG_FILE: /host/hub.config.json
     ports:
