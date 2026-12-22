@@ -27,6 +27,7 @@ In the order they will be taken up. Only items without a status line and blocked
 
 - [ ] C209
 - [ ] C207
+- [ ] C210
 
 (Items with a status line are listed under "Items".)
 
@@ -1398,3 +1399,18 @@ Done 2026-12-22 in the planning session, without the Hub: design.md §4 (two bul
 - [x] protocol.md §2 (the sender rule) has one line saying the same and pointing to design.md §4
 - [x] §4 points to C207 as the opt-in narrowing
 - [x] `npm run docs:check` passes (the item's own close reminder is not counted)
+
+### C210. Start the Hub with the user token when `team` starts it
+
+Raised 2026-12-22 from the review of C207 (note 3), checked in the code the same day. `runTeam` removes `HUB_USER_TOKEN` from its own environment so that no role's tab inherits it (C207). The tab it opens for a stopped Hub is opened the same way (`start('hub', ['hub'])`, which runs `npm run hub`), so a user who sets `HUB_USER_TOKEN` in the terminal and runs `hub-team` gets a Hub that starts without it, in the old mode. The Hub's tab shows its start warning, which is easy to miss, and the user believes the split is on.
+
+Decided direction: the Hub's tab, and only it, gets the value; roles' tabs and sessions still do not (`agent` keeps stripping it before `claude` starts, which is the guard that does not depend on how a tab opener passes the environment). Because an opener may not pass the caller's environment on (tmux gives a new window the session's), `team` also checks afterwards: when `HUB_USER_TOKEN` is set in its terminal and the Hub does not use it, it warns.
+
+Done 2026-12-22 in the planning session, without the Hub. `src/team/session-env.ts` (`withUserToken`, `USER_TOKEN_UNUSED_WARNING`), `src/team/team.ts` (the Hub's tab opened inside `withUserToken`, the print line, the warning from `printUiUrl`), usage.md. Tests in `src/team/team.test.ts`; `npm test` 964/964 from Git Bash, `typecheck`, `build` and `docs:check` pass. Not checked: a real Hub tab opened by `hub-team` in Windows Terminal or tmux, so whether each opener passes the variable on is unseen; the warning is the check that does not depend on it. Not reviewed; the close waits for the user's word.
+
+#### Done when
+- [x] When `team` opens the tab for a stopped Hub and `HUB_USER_TOKEN` is set in its environment, the Hub's tab gets it and no other tab does; a test shows the variable is set only while the Hub's tab is opened and is removed again after
+- [x] With the print opener, the Hub's command line is followed by one line saying to set `HUB_USER_TOKEN` in that terminal first, when it is set in `team`'s terminal
+- [x] When `HUB_USER_TOKEN` is set in `team`'s terminal and the running Hub does not use it, `team` prints a warning that names the variable and says the Hub was started without it and must be restarted with it; a test against a Hub without a user token shows it, and a Hub with one shows no such warning
+- [x] usage.md's section on the user token says what `team` does with it (the Hub's tab only, the warning)
+- [x] `npm test` (from Git Bash), `npm run typecheck` and `npm run docs:check` pass (the item's own close reminder is not counted); `npm run build` is run
