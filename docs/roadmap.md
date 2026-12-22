@@ -1386,9 +1386,11 @@ The limit, written where the token is set: a session runs as the same OS user an
 
 Raised 2026-12-22 from the reading behind C207. design.md §4 says the sender cannot forge `from`. That holds for a session that attaches, but a holder of `HUB_TOKEN` can attach as any Mailbox (a takeover), send without an Attachment as `user:cli`, and compute the browser cookie. The real limit is the OS user and Claude Code's permission prompts, not the Hub. C207 narrows it for those who opt in; this item makes the document true now. Docs only.
 
+Done 2026-12-22 in the planning session, without the Hub: design.md §4 (two bullets after the `from` line) and protocol.md §2 (a line under the sender rule). Not reviewed; the close waits for the user's word.
+
 #### Done when
-- [ ] design.md §4 says what `HUB_TOKEN` carries: any Mailbox by attaching, `user:cli` without an Attachment, `user:browser` through the cookie derived from it; and the line about `from` says it is set from the Attachment, not that the holder of the token cannot forge it
-- [ ] §4 says what actually stops an agent that holds the token: the OS user's boundary and the permission prompts of the client, and that the Hub's sender is a record of what a message claims, not a defence against a session with a shell
-- [ ] protocol.md §2 (the sender rule) has one line saying the same and pointing to design.md §4
-- [ ] §4 points to C207 as the opt-in narrowing
-- [ ] `npm run docs:check` passes (the item's own close reminder is not counted)
+- [x] design.md §4 says what `HUB_TOKEN` carries: any Mailbox by attaching, `user:cli` without an Attachment, `user:browser` through the cookie derived from it; and the line about `from` says it is set from the Attachment, not that the holder of the token cannot forge it
+- [x] §4 says what actually stops an agent that holds the token: the OS user's boundary and the permission prompts of the client, and that the Hub's sender is a record of what a message claims, not a defence against a session with a shell
+- [x] protocol.md §2 (the sender rule) has one line saying the same and pointing to design.md §4
+- [x] §4 points to C207 as the opt-in narrowing
+- [x] `npm run docs:check` passes (the item's own close reminder is not counted)

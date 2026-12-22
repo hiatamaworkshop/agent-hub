@@ -144,6 +144,7 @@ For the background of the terms and the model, see design.md §3.3 (Mailbox and 
   - Cookie authentication (browser): `user:browser`
   - Bearer + `X-Hub-Attachment: <attachmentId>` (shim): that Attachment's Mailbox and role. An Attachment that does not exist is 404
   - Bearer only (curl and the like): `user:cli`
+  - This records how the request authenticated, not who is behind it: a holder of the token can attach as any Mailbox, send without an Attachment as `user:cli`, and compute the cookie (design.md §4; C207 narrows it for those who opt in).
 - `to`: may be omitted if there is `replyTo`; the original message's `from` (`user:browser`, `mailbox:rev-a`) becomes the address.
 - `to.type = user`: delivered to no Mailbox; shown only in the UI (the address for replies to the browser, symmetric with `from`).
   `id` is limited to `browser` / `cli`, the same as the senders the Hub sets; anything else is 400 (so a send that picked the wrong type when it meant `mailbox` is not accepted).
