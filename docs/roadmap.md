@@ -25,10 +25,6 @@ Open items are written as `### C<n>. Title` sections under "Items" at the end (d
 
 In the order they will be taken up. Only items without a status line and blocked items are listed (titles come from the index). Reordering is a human's decision.
 
-- [ ] C209
-- [ ] C207
-- [ ] C210
-
 (Items with a status line are listed under "Items".)
 
 ## P0: One round trip in one session (done 2026-10-16)
@@ -725,6 +721,22 @@ In the order they will be taken up. Only items without a status line and blocked
   - Checked: `npm test` 883 pass, 0 fail (3 of 4 runs; one run failed one assertion, not identified, the change being docs and a probe only); `docs:check` 0 errors.
   - Not checked: the escape, `meta` and question cases on `2026-07-28` (nothing delivered to look at); no reviewer read it.
   - Review (C204 batch 3, 2026-12-19): a session with no part in the work read the item against main @ `0ee90eb`; done-when met, no finding. Pre-existing note, fixed: docs/proofs.md D17 still listed a real client other than Claude Code as left out, though §6.1ai (Antigravity) shows the shim choosing the `inbox()` path by the name; the row now cites it.
+- [x] C210 Start the Hub with the user token when team starts it (2026-12-22, closed on the user's word; no review)
+  - Raised 2026-12-22 from the review of C207 (note 3): `team` removed `HUB_USER_TOKEN` from its environment before opening the Hub's tab too, so a Hub it started ran without the split. Done the same day in the planning session, without the Hub. Commits `f2b760e`, `6d89c34`.
+  - Changed: `src/team/session-env.ts` (`withUserToken`, `USER_TOKEN_UNUSED_WARNING`), `src/team/team.ts` (the Hub's tab opened with the variable and no other tab; one line for `--tabs print`; `printUiUrl` warns when the terminal has the token and the Hub does not use it), usage.md, `src/team/team.test.ts`.
+  - Checked: `npm test` 964/964 from Git Bash; `typecheck`, `build` and `docs:check` pass.
+  - Not checked: no reviewer read it; a real Hub tab opened by `hub-team` in Windows Terminal or tmux was not seen, so whether each opener passes the variable on is unknown (the warning is the check that does not depend on it).
+- [x] C207 Keep an agent from sending as the human (2026-12-22, closed on the user's word after the review; reviewed 2026-12-22)
+  - Raised 2026-12-22 by a harness audit in the planning session; the direction, an opt-in second token `HUB_USER_TOKEN`, was decided the same day by the user. Done in the planning session, without the Hub. Commits `944f264`, `df05fd0`, `8bc4619`.
+  - Changed: `src/hub/auth.ts`, `app.ts` (a send without an Attachment by `HUB_TOKEN` is 403 `user_token_required` once the user token is set; the cookie and `?token=` come from the user token alone), `src/hub/user-token.ts` and `main.ts` (the start rules, the UI line, the log's redaction), `src/team/session-env.ts` with `agent.ts` and `team.ts`, `compose.yaml`, `.env.example`, design.md §4, protocol.md §1 and §2, usage.md, conventions-log.md, `src/hub/user-token.test.ts` (including a real Hub process).
+  - Review: a session with no part in the work read C207, C208 and C209 against main @ `8bc4619`; no findings. Notes: the error-code list in protocol.md §1 lacks `user_token_required` (not taken yet); administrative endpoints (delete, purge, settings, files, indexes) still pass with `HUB_TOKEN`, outside this item's range (not filed; design.md §4 may say so); `team` starting a stopped Hub did not pass the user token to it (taken: C210).
+  - Checked: `npm test` 962/962 from Git Bash; `typecheck` and `build` pass; tried by hand on a Hub started with both tokens (`HUB_TOKEN` without an Attachment 403, the user token 201, `/?token=` 401 for `HUB_TOKEN` and 302 for the user token). A first try showed the Hub ignoring the user token because `main.ts` did not hand it to `createApp`; the process test covers it. The third done-when line was read as "the Hub's log" by the user, and its wording changed to match.
+  - Not checked: a real browser session with the user token; the reviewer did not re-run `npm test` or `build`.
+- [x] C209 State in design.md §4 what the shared token carries (2026-12-22, closed on the user's word after the review; reviewed 2026-12-22)
+  - Raised 2026-12-22 from the reading behind C207. Docs only; done in the planning session, without the Hub. Commits `6e45c84`, `6c7fc93`.
+  - Changed: design.md §4 (what `HUB_TOKEN` carries, and that the real limit is the OS user and the client's permission prompts), protocol.md §2 (one line under the sender rule).
+  - Review: the same session as C207, against main @ `8bc4619`; no findings.
+  - Not checked: nothing beyond `docs:check`.
 - [x] C208 Fix the instruction text the prompt audit found out of step (2026-12-22, closed on the user's word; no review)
   - Raised 2026-12-22 by a prompt audit in the planning session; done the same day in the planning session, without the Hub. Commit `820db09`.
   - Changed: `tools/dev/roles/deployer.md` and `reviewer.md` (English between agents, the user's language to the user, headings unchanged), `leader.md` (`<Mailbox>` in the run's stop line; the leader may fix a few lines inside SCOPE that change no behavior or specification, while the deployer has no open request, rerun the tests and name it in `VERIFIED`; 13,499 bytes, so the duplicate "send the report before ending the turn" and "In a run: no mid-run reply" lines and a few examples were cut), `roles.example.json`, docs/project-setup.md §4, design.md §6.1r, conventions-log.md, CLAUDE.md (`npm test` from Git Bash), `src/shim/tools.ts` (`post_message` says which open requests a message closes, and `body` is delivered as is, 1 MB or smaller), `src/shim/tools.test.ts`.
@@ -1359,58 +1371,3 @@ Raised 2026-11-25 with C196. If Claude Code registers a channel server that nego
 Status: held(after C11; the shape of `CHANGED` is not declared yet)
 
 Split from C123 on 2026-11-29. A deployer's reply whose `CHANGED` lists `src/` but no `docs/` is a likely case of docs falling behind (design.md §3.12, layer 1). Whether it is read by the Hub (once C11 declares message shapes) or by the leader's checking steps is open.
-
-### C207. Keep an agent from sending as the human
-
-Raised 2026-12-22 by a harness audit in the planning session, from reading the code (not tried on a running Hub); the direction was decided the same day by the user. The role files treat a request from `user:browser` / `user:cli` as approved work, and a run's commits and a close rest on the user's word. The Hub gives `user:cli` to any request that has the Bearer token and no `X-Hub-Attachment` (`senderOf` in `src/hub/app.ts`, protocol.md §2), and every session started by `team` / `agent` has that token in its environment, for the hooks (`src/team/agent.ts`). So an agent with a shell can write the user's word itself, for example after a prompt injection.
-
-Two more facts from reading the code. The browser's cookie is `HMAC(token)` (`src/hub/auth.ts`), so a holder of the token can also compute it and send as `user:browser` (with a matching `Origin`). And hiding `attachmentId` from `GET /mailboxes` would not help: an attach takes over the Mailbox and returns the id anyway. Sending as another Mailbox is therefore stated in design.md §4 (C209), not in this item.
-
-Decided direction: a second, opt-in token. `HUB_USER_TOKEN` is the human's; `HUB_TOKEN` stays the one the sessions, the shim and the hooks get.
-- With `HUB_USER_TOKEN` set: the browser's cookie and `?token=` are made from the user token only; a Bearer user token sends as `user:cli` without an Attachment; a Bearer `HUB_TOKEN` can attach, read, post Events and send with an Attachment, but a send without one is refused (403, `user_token_required`).
-- Without it: nothing changes, and the Hub warns at start that any holder of `HUB_TOKEN` can send as the human. That keeps the user's own curl and the hooks already installed in other projects working.
-- The Hub refuses to start when the two tokens are equal. `team` and `agent` never pass `HUB_USER_TOKEN` to a session's environment, even when the terminal that starts them has it.
-- The UI URL that `team` prints carries `HUB_TOKEN`, which the UI no longer accepts in this mode: it prints the URL without a token and says to open it with the user token once (the cookie then stays).
-
-The limit, written where the token is set: a session runs as the same OS user and can read agent-hub's `.env` and the Hub's environment, so this stops a mistake and a simple injection, not an agent that goes looking for the human's token. The user token is not put in `.env`; it is set in the terminal or compose environment that starts the Hub, and typed into the browser or the user's own shell.
-
-Done 2026-12-22 in the planning session, without the Hub. `src/hub/auth.ts` (`bearerKind`, the cookie from the user token), `src/hub/app.ts` (`senderOf` refuses a send without an Attachment from `HUB_TOKEN`), `src/hub/user-token.ts` and `main.ts` (the start rules and the UI line), `src/team/session-env.ts` with `agent.ts` and `team.ts` (the user token out of every session; the UI line without a token), `compose.yaml` (passed through from the shell), `.env.example`, design.md §4, protocol.md §1 and §2, usage.md, conventions-log.md. Tests: `src/hub/user-token.test.ts` (including a real Hub process), `src/team/team.test.ts`; `npm test` 962/962 from Git Bash, `typecheck`, `build` pass. Tried by hand on a Hub started with both tokens: HUB_TOKEN without an Attachment 403, the user token 201, `/?token=` 401 for HUB_TOKEN and 302 for the user token. A first try showed the Hub ignoring the user token, because main.ts did not hand it to `createApp` (no type error, since the field is optional); the process test now covers that.
-
-Third done-when line: the user read it as the Hub's log (2026-12-22), since `logs/start-warnings.jsonl` is written by `team` / `agent` for their own starts and the Hub has no such record; the wording was changed to match, and the line is checked (the warning is printed at start and tested in `src/hub/user-token.test.ts`). Not reviewed; the close waits for the user's word.
-
-#### Done when
-- [x] With `HUB_USER_TOKEN` set, a test shows: the user token sends `user:cli` without an Attachment; `HUB_TOKEN` without an Attachment gets 403 `user_token_required` on `POST /messages` and `POST /messages/:id/forward`, and with an Attachment sends as that Mailbox; `HUB_TOKEN` can still attach, read, post Events and `PUT /indexes`
-- [x] With it set, the cookie comes only from the user token: `?token=<HUB_TOKEN>` is refused and `?token=<user token>` sets the cookie; a browser send is `user:browser` as before
-- [x] Without it, the existing Hub tests pass unchanged, and the Hub's log says at start that any holder of `HUB_TOKEN` can send as the human
-- [x] The Hub does not start when `HUB_USER_TOKEN` equals `HUB_TOKEN`, and says why
-- [x] A test shows `team` and `agent` leave `HUB_USER_TOKEN` out of a session's environment, and that the UI URL `team` prints has no token in this mode
-- [x] `.env.example`, design.md §4, protocol.md §1 and §2 (the sender rule), usage.md (where to set it, the limit, what a setup without it does) and docs/conventions-log.md say the same
-- [x] `npm test` (from Git Bash), `npm run typecheck` and `npm run docs:check` pass (the item's own close reminder is not counted); `npm run build` is run
-
-### C209. State in design.md §4 what the shared token carries
-
-Raised 2026-12-22 from the reading behind C207. design.md §4 says the sender cannot forge `from`. That holds for a session that attaches, but a holder of `HUB_TOKEN` can attach as any Mailbox (a takeover), send without an Attachment as `user:cli`, and compute the browser cookie. The real limit is the OS user and Claude Code's permission prompts, not the Hub. C207 narrows it for those who opt in; this item makes the document true now. Docs only.
-
-Done 2026-12-22 in the planning session, without the Hub: design.md §4 (two bullets after the `from` line) and protocol.md §2 (a line under the sender rule). Not reviewed; the close waits for the user's word.
-
-#### Done when
-- [x] design.md §4 says what `HUB_TOKEN` carries: any Mailbox by attaching, `user:cli` without an Attachment, `user:browser` through the cookie derived from it; and the line about `from` says it is set from the Attachment, not that the holder of the token cannot forge it
-- [x] §4 says what actually stops an agent that holds the token: the OS user's boundary and the permission prompts of the client, and that the Hub's sender is a record of what a message claims, not a defence against a session with a shell
-- [x] protocol.md §2 (the sender rule) has one line saying the same and pointing to design.md §4
-- [x] §4 points to C207 as the opt-in narrowing
-- [x] `npm run docs:check` passes (the item's own close reminder is not counted)
-
-### C210. Start the Hub with the user token when `team` starts it
-
-Raised 2026-12-22 from the review of C207 (note 3), checked in the code the same day. `runTeam` removes `HUB_USER_TOKEN` from its own environment so that no role's tab inherits it (C207). The tab it opens for a stopped Hub is opened the same way (`start('hub', ['hub'])`, which runs `npm run hub`), so a user who sets `HUB_USER_TOKEN` in the terminal and runs `hub-team` gets a Hub that starts without it, in the old mode. The Hub's tab shows its start warning, which is easy to miss, and the user believes the split is on.
-
-Decided direction: the Hub's tab, and only it, gets the value; roles' tabs and sessions still do not (`agent` keeps stripping it before `claude` starts, which is the guard that does not depend on how a tab opener passes the environment). Because an opener may not pass the caller's environment on (tmux gives a new window the session's), `team` also checks afterwards: when `HUB_USER_TOKEN` is set in its terminal and the Hub does not use it, it warns.
-
-Done 2026-12-22 in the planning session, without the Hub. `src/team/session-env.ts` (`withUserToken`, `USER_TOKEN_UNUSED_WARNING`), `src/team/team.ts` (the Hub's tab opened inside `withUserToken`, the print line, the warning from `printUiUrl`), usage.md. Tests in `src/team/team.test.ts`; `npm test` 964/964 from Git Bash, `typecheck`, `build` and `docs:check` pass. Not checked: a real Hub tab opened by `hub-team` in Windows Terminal or tmux, so whether each opener passes the variable on is unseen; the warning is the check that does not depend on it. Not reviewed; the close waits for the user's word.
-
-#### Done when
-- [x] When `team` opens the tab for a stopped Hub and `HUB_USER_TOKEN` is set in its environment, the Hub's tab gets it and no other tab does; a test shows the variable is set only while the Hub's tab is opened and is removed again after
-- [x] With the print opener, the Hub's command line is followed by one line saying to set `HUB_USER_TOKEN` in that terminal first, when it is set in `team`'s terminal
-- [x] When `HUB_USER_TOKEN` is set in `team`'s terminal and the running Hub does not use it, `team` prints a warning that names the variable and says the Hub was started without it and must be restarted with it; a test against a Hub without a user token shows it, and a Hub with one shows no such warning
-- [x] usage.md's section on the user token says what `team` does with it (the Hub's tab only, the warning)
-- [x] `npm test` (from Git Bash), `npm run typecheck` and `npm run docs:check` pass (the item's own close reminder is not counted); `npm run build` is run
