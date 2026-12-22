@@ -55,10 +55,12 @@ describe('instructionsFor: 経路ごとの届き方', () => {
   it('channel は <channel> で届くと言い、inbox は自動では届かず inbox ツールで取り出すと言う', () => {
     const ch = instructionsFor('channel', 'rev-a', null)
     assert.match(ch, /<channel source="agent-hub"/)
+    assert.match(ch, /user:cli is the same human/)
     assert.doesNotMatch(ch, /hub-message/)
     const ib = instructionsFor('inbox', 'rev-a', null)
     assert.match(ib, /do not arrive automatically\. Fetch them with the inbox tool/)
     assert.match(ib, /<hub-message id=/)
+    assert.match(ib, /user:cli the same human/)
     assert.doesNotMatch(ib, /<channel/)
   })
 

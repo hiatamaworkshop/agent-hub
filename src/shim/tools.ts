@@ -14,7 +14,7 @@ export const SHIM_TOOLS = [
       properties: {
         kind: { type: 'string', enum: [...MESSAGE_KINDS], description: 'request (asks for work or a reply) / reply (answers a message) / notice (needs no reply)' },
         body: { type: 'string', description: 'body' },
-        to: { type: 'string', description: 'Destination: mailbox:<name> / role:<name> / topic:<name> / user:browser. role:<name> reaches only the Mailboxes in the same project (working folder) as yours. For another project, send to mailbox:<name>. Optional for reply.' },
+        to: { type: 'string', description: 'Destination: mailbox:<name> / role:<name> / topic:<name> / user:browser / user:cli (both are the human). role:<name> reaches only the Mailboxes in the same project (working folder) as yours. For another project, send to mailbox:<name>. Optional for reply.' },
         reply_to: { type: 'string', description: 'id of the message being replied to (required for kind=reply)' },
         item: { type: 'string', description: 'roadmap item ID in the form C<n>, for example C77. Attach it to requests and replies about the work on the item. Omitted on a reply, it inherits the item of the original message.' },
       },

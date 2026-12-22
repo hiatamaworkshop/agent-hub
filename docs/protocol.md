@@ -414,7 +414,7 @@ the body
 </channel>
 ```
 
-- `from` is `user:browser` or `mailbox:<name>`. If the sender has a role, `from_role` is added.
+- `from` is `user:browser`, `user:cli` or `mailbox:<name>`. If the sender has a role, `from_role` is added.
 - `to` is `mailbox:<name>` / `role:<name>` / `topic:<name>` (`user:` messages do not reach Mailboxes). This tells the receiver why it got the message (direct, role, subscription).
 - The `meta` attribute appears only when the Message has a known key (§6 above). It is a JSON string of those keys, unconverted, for example `{"item":{"id":"C160",…}}` or `{"files":[…]}`.
 - For a `reply`, `reply_to` is added; for an unedited forward, `forwarded_from` (the original id) and `forwarded_sender` (the author of the body, such as `mailbox:<name>`) are added. If the author has a role, `forwarded_sender_role` is added too. `from` is the person who forwarded.

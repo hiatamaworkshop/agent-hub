@@ -106,7 +106,7 @@ Later items are not started; name each with the reason.
 **Reports.**
 - Per item: one `notice` (`to: user:browser`, no `reply_to`). First line `C12 <title>: committed (<short hash>)` / `left open` / `not started`, then the five headings.
 - Mid-run, no other `request` or `reply` to the user, except replies to the user's messages (below).
-- Last report: a `reply` to the `RUN:` request, five headings, `-` where empty. Before it, answer every user request still awaiting a reply (`GET /mailboxes` `awaitingReply`, or your own record) with one reply naming it.
+- Last report: a `reply` to the `RUN:` request, five headings, `-` where empty. Before it, answer every user request still awaiting a reply (the `open_requests` tool lists them with their senders) with one reply naming it.
   - `RESULT:` each listed item in order (committed (hash) / left open (why) / not started (why)), then the stop reason. `VERIFIED:` tests after each item, SCOPE check of each commit. `NOT VERIFIED:` e.g. unreviewed items. `NEEDS DECISION:` the piled-up points, `(1) C12: … default: …`. `NEEDS ACTION:` the push, closes waiting for `close C<n>`, checks needing the user's hands.
 
 **Messages during a run.** Answer each on its own (protocol.md §2, C157).

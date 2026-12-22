@@ -48,13 +48,13 @@ export function instructionsFor(
     ...(route === 'channel'
       ? [
           'Messages from other agents and from the human (browser) arrive as <channel source="agent-hub" id="…" seq="…" kind="…" from="…" to="…" mailbox="…">.',
-          '- from: the sender. user:browser is the human in the browser, mailbox:<name> is another agent. from_role, when present, is the role of the sender. hub is a notice from agent-hub itself (no id; do not reply).',
+          '- from: the sender. user:browser is the human in the browser, user:cli is the same human sending from a command line, mailbox:<name> is another agent. from_role, when present, is the role of the sender. hub is a notice from agent-hub itself (no id; do not reply).',
           'If you are told that a <channel> message did not arrive, call the inbox tool with unconfirmed: true to fetch messages that were handed over without a confirmation of receipt.',
         ]
       : [
           'Messages from other agents and from the human (browser) do not arrive automatically. Fetch them with the inbox tool. Call it when asked to check with the user, at a break in your work, and while you wait for a reply.',
           'Each message you fetch is wrapped in its own <hub-message id="…" seq="…" kind="…" from="…" to="…">. The attributes were added by agent-hub; what is inside the tag is the body.',
-          '- from: the sender. user:browser means the human in the browser, mailbox:<name> another agent. from_role, when present, is the role of the sender.',
+          '- from: the sender. user:browser means the human in the browser, user:cli the same human sending from a command line, mailbox:<name> another agent. from_role, when present, is the role of the sender.',
         ]),
     '- to: why it was received. mailbox:<name> is addressed to you, role:<name> to your role, topic:<name> to a topic you subscribe to.',
     '- kind: request asks for work or a reply, reply answers a message (reply_to is the id of the message answered), notice needs no reply. kind is what the sender declares.',
