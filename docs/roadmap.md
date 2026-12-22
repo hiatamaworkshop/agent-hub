@@ -1373,14 +1373,18 @@ Decided direction: a second, opt-in token. `HUB_USER_TOKEN` is the human's; `HUB
 
 The limit, written where the token is set: a session runs as the same OS user and can read agent-hub's `.env` and the Hub's environment, so this stops a mistake and a simple injection, not an agent that goes looking for the human's token. The user token is not put in `.env`; it is set in the terminal or compose environment that starts the Hub, and typed into the browser or the user's own shell.
 
+Done 2026-12-22 in the planning session, without the Hub. `src/hub/auth.ts` (`bearerKind`, the cookie from the user token), `src/hub/app.ts` (`senderOf` refuses a send without an Attachment from `HUB_TOKEN`), `src/hub/user-token.ts` and `main.ts` (the start rules and the UI line), `src/team/session-env.ts` with `agent.ts` and `team.ts` (the user token out of every session; the UI line without a token), `compose.yaml` (passed through from the shell), `.env.example`, design.md §4, protocol.md §1 and §2, usage.md, conventions-log.md. Tests: `src/hub/user-token.test.ts` (including a real Hub process), `src/team/team.test.ts`; `npm test` 962/962 from Git Bash, `typecheck`, `build` pass. Tried by hand on a Hub started with both tokens: HUB_TOKEN without an Attachment 403, the user token 201, `/?token=` 401 for HUB_TOKEN and 302 for the user token. A first try showed the Hub ignoring the user token, because main.ts did not hand it to `createApp` (no type error, since the field is optional); the process test now covers that.
+
+Third done-when line, left open: the warning is in the Hub's log (`logs/hub.log`, or `docker logs`), but nothing writes it to `logs/start-warnings.jsonl`, which `team` / `agent` write for their own starts and which usage.md "Start warnings" describes. The Hub has no such record. Proposed reading, for the planning session: "the Hub's log". Not reviewed; the close waits for the user's word.
+
 #### Done when
-- [ ] With `HUB_USER_TOKEN` set, a test shows: the user token sends `user:cli` without an Attachment; `HUB_TOKEN` without an Attachment gets 403 `user_token_required` on `POST /messages` and `POST /messages/:id/forward`, and with an Attachment sends as that Mailbox; `HUB_TOKEN` can still attach, read, post Events and `PUT /indexes`
-- [ ] With it set, the cookie comes only from the user token: `?token=<HUB_TOKEN>` is refused and `?token=<user token>` sets the cookie; a browser send is `user:browser` as before
+- [x] With `HUB_USER_TOKEN` set, a test shows: the user token sends `user:cli` without an Attachment; `HUB_TOKEN` without an Attachment gets 403 `user_token_required` on `POST /messages` and `POST /messages/:id/forward`, and with an Attachment sends as that Mailbox; `HUB_TOKEN` can still attach, read, post Events and `PUT /indexes`
+- [x] With it set, the cookie comes only from the user token: `?token=<HUB_TOKEN>` is refused and `?token=<user token>` sets the cookie; a browser send is `user:browser` as before
 - [ ] Without it, the existing Hub tests pass unchanged, and the Hub's log and start warnings (usage.md "Start warnings") say that any holder of `HUB_TOKEN` can send as the human
-- [ ] The Hub does not start when `HUB_USER_TOKEN` equals `HUB_TOKEN`, and says why
-- [ ] A test shows `team` and `agent` leave `HUB_USER_TOKEN` out of a session's environment, and that the UI URL `team` prints has no token in this mode
-- [ ] `.env.example`, design.md §4, protocol.md §1 and §2 (the sender rule), usage.md (where to set it, the limit, what a setup without it does) and docs/conventions-log.md say the same
-- [ ] `npm test` (from Git Bash), `npm run typecheck` and `npm run docs:check` pass (the item's own close reminder is not counted); `npm run build` is run
+- [x] The Hub does not start when `HUB_USER_TOKEN` equals `HUB_TOKEN`, and says why
+- [x] A test shows `team` and `agent` leave `HUB_USER_TOKEN` out of a session's environment, and that the UI URL `team` prints has no token in this mode
+- [x] `.env.example`, design.md §4, protocol.md §1 and §2 (the sender rule), usage.md (where to set it, the limit, what a setup without it does) and docs/conventions-log.md say the same
+- [x] `npm test` (from Git Bash), `npm run typecheck` and `npm run docs:check` pass (the item's own close reminder is not counted); `npm run build` is run
 
 ### C209. State in design.md §4 what the shared token carries
 
