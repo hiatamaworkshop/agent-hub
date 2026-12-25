@@ -3,7 +3,7 @@
 // 使い方: npm run ui:check  (Chrome の場所は CHROME。ポートは既定で空いているものを取って表示する。UI_CHECK_PORT / UI_CHECK_CDP_PORT で固定できる)
 import { spawn, spawnSync } from 'node:child_process'
 import { connect, createServer } from 'node:net'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { closeSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -112,6 +112,9 @@ async function restartHub() {
   await until(async () => (await fetch(`${HUB}/mailboxes`, { headers: { authorization: `Bearer ${TOKEN}` } })).ok, 'hub restarted')
 }
 let chrome
+let chromeEnd = '' // how Chrome ended, once it has
+let chromeUp = false
+const CHROME_LOG = join(work, 'chrome.log')
 let ws
 
 async function api(method, path, body, headers = {}) {
@@ -258,8 +261,22 @@ try {
   await turnEnd('demo.leader', 's-lead')
   await turnEnd('demo.deployer', 's-dep')
 
-  chrome = spawn(CHROME, [...CHROME_FLAGS, '--headless=new', `--remote-debugging-port=${CDP_PORT}`, `--user-data-dir=${join(work, 'chrome')}`, '--no-first-run', '--no-default-browser-check', 'about:blank'], { stdio: 'ignore' })
-  const page = await until(async () => (await (await fetch(`http://127.0.0.1:${CDP_PORT}/json/list`)).json()).find((t) => t.type === 'page'), 'chrome')
+  // Chrome's stderr goes to a file, not a pipe: a child process of Chrome that outlives it would hold a pipe open and keep this script running
+  const chromeErr = openSync(CHROME_LOG, 'w')
+  const chromeStart = Date.now()
+  chrome = spawn(CHROME, [...CHROME_FLAGS, '--headless=new', `--remote-debugging-port=${CDP_PORT}`, `--user-data-dir=${join(work, 'chrome')}`, '--no-first-run', '--no-default-browser-check', 'about:blank'], { stdio: ['ignore', 'ignore', chromeErr] })
+  closeSync(chromeErr)
+  chrome.on('error', (e) => (chromeEnd = `did not start: ${e.message}`))
+  chrome.on('exit', (code, signal) => (chromeEnd = `ended with ${signal ?? `exit code ${code}`}`))
+  // Up to 60 s: on a busy CI runner Chrome sometimes did not answer within the usual 10 s. A Chrome that failed ends the wait at once
+  // (exit code 0 does not: a launcher may hand over to another process)
+  const page = await until(async () => {
+    if (chromeEnd && chromeEnd !== 'ended with exit code 0') return { failed: true }
+    return (await (await fetch(`http://127.0.0.1:${CDP_PORT}/json/list`)).json()).find((t) => t.type === 'page')
+  }, 'chrome', 240)
+  if (page.failed) throw new Error(`chrome ${chromeEnd}`)
+  chromeUp = true
+  console.log(`chrome: answered after ${Date.now() - chromeStart} ms`)
   ws = new WebSocket(page.webSocketDebuggerUrl)
   await new Promise((r) => ws.addEventListener('open', r, { once: true }))
   ws.addEventListener('message', (e) => {
@@ -2748,6 +2765,10 @@ try {
   failed++
   console.error(`NG  ${e.message}`)
   console.error(hubLog.slice(-2000))
+  if (chrome && !chromeUp) {
+    console.error(`chrome (${CHROME}): ${chromeEnd || 'still running, no answer on the debugging port'}. Its stderr:`)
+    console.error(readFileSync(CHROME_LOG, 'utf8').slice(-3000) || '(empty)')
+  }
 } finally {
   try {
     ws?.close()
