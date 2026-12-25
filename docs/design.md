@@ -1358,8 +1358,18 @@ Not on the list, because delivery does not depend on them: how the model and eff
 | Date | Claude Code | OS | Result |
 |---|---|---|---|
 | 2026-11-17 | 2.1.326 | Windows 11 | All nine as recorded; none changed (below) |
+| 2026-12-26 | 2.1.358 | Windows 11 | All nine as recorded; none changed (below) |
 
 The list was written on 2026-11-16 from the §6.1 entries, each observed on its own version (2.1.301 to 2.1.322). Before the first row, a start warned for any version.
+
+**The run of 2026-12-26** (Claude Code 2.1.358 / Windows 11; the user at the terminal, the planning session sending the cases and reading `logs/probe.jsonl` and the probe sessions' transcripts; three probe sessions, 2026-12-25 15:07Z to 16:02Z):
+- B1: the banner line shown, with the false warning of §6.1c, as before. B2: a turn ended 3 s after `/case/hello`, nothing typed. B3: `clientInfo.name` `claude-code`, protocol `2025-11-25` (`server/discover` sent first, then `initialize`, as in §6.1al).
+- B4: `</channel>` in the body arrived as `<\/channel>`, the outer tag whole; `probe_quote` arrived as `a&quot;b&lt;c&gt;&amp;d`.
+- B5, B6: every hook input had `session_id` and `cwd`, `Stop` had `background_tasks`, `X-Hub-Mailbox` expanded; `HUB_MAILBOX` inherited; `CLAUDE_CODE_SESSION_ID` equal to the hooks' `session_id`.
+- B7: question: notification sent 16 s into the wait, the question answered 36 minutes later with the user's own choice, the notification handed over after it. Permission (mode `manual`): two dialogs in a row (the request had been entered twice), the notification sent 11 s after the first `permission_prompt`, handed over after both tools ran.
+- B8: started without the flag, `/case/hello` was followed by no turn within 2 minutes. What the screen showed was not reported.
+- B9: in a separate third session (nothing had been typed after `/clear` in the first), `/clear` changed the `session_id` of the `Stop` hooks (`7b928be2…` to `a2235c38…`), `X-Hub-Mailbox` on both. `delivery-report.mjs` reads B9 from the first session only, so this row was read from the log by hand.
+- Step 1 of `tools/probe/README.md` does not set `PROBE_TOKEN`; it was set for this run, as the hooks need it to be recorded.
 
 **The run of 2026-11-17** (Claude Code 2.1.326 / Windows 11 Home / Node v26.10.0 for `claude`; the user at the terminal, the planning session reading `logs/probe.jsonl` with `tools/probe/delivery-report.mjs`; three probe sessions, 01:16Z to 01:33Z):
 - B1: the banner line shown, with the false warning of §6.1c (`no MCP server configured with that name`), as before. B2: a turn ended 3 s after `/case/hello`, nothing typed. B3: `clientInfo.name` `claude-code`, protocol `2025-11-25`.
