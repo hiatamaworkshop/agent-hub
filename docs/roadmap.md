@@ -1378,3 +1378,19 @@ Raised 2026-11-25 with C196. If Claude Code registers a channel server that nego
 Status: held(after C11; the shape of `CHANGED` is not declared yet)
 
 Split from C123 on 2026-11-29. A deployer's reply whose `CHANGED` lists `src/` but no `docs/` is a likely case of docs falling behind (design.md §3.12, layer 1). Whether it is read by the Hub (once C11 declares message shapes) or by the leader's checking steps is open.
+
+### C212. Human entry points beyond the browser: bridges and a concierge
+Status: proposed
+
+Raised 2026-12-25 in discussion; not decided. The aim: see across projects where work waits for the human and move existing flows forward while away from the PC, without exposing the Hub to remote hosts (design.md §2) or depending on one vendor's client. Design discussion, done-when wording and filing items stay in the planning session.
+
+- **Order (2026-12-25, user):** try a vendor's remote operation first (Claude Code Remote Control on a leader's session). Build only what that cannot do and would be used every week (design.md §1.1).
+- **What is already there:** the Hub is the message pool (Mailboxes, roles, topics, HTTP API; a client other than Claude Code works, design.md §6.1ai). Missing are an entry from outside and a rule for whatever speaks for the human. No outside chat or pool goes into the Hub: a bridge is a separate program that calls `127.0.0.1` and opens no inbound port.
+- **Proposed rule:** an entry may send as the human only if the human's words arrive unaltered.
+  - The browser: yes (today).
+  - A bridge program that checks who wrote and carries the exact text: yes. It holds `HUB_USER_TOKEN` (C207).
+  - An LLM concierge: no. It drafts, the human confirms, and the bridge checks the confirmation and sends. It holds no user token.
+  - A vendor's remote operation: the human's own input, but the Hub does not record it (it takes no prompt hook), so cards do not learn of it.
+- **Guardrails for a bridge:** an "ok" answers only the reports the human had seen (pinned by `backlog.lastToUser.seq`; a newer report rejects it). Every action that moves work forward traces to a message from the human, checked by the program and not by a model. Stopping needs no confirmation. What is sent outside carries no tokens, local paths, hook payloads or images.
+- **At the PC only:** closing items and committing. Letting a local commit be ordered from outside was proposed the same day and is not decided; push stays at the PC either way.
+- To decide: whether Remote Control works in a session that has the agent-hub channel (the official docs do not say; to be tried); whether a concierge is needed at all; whether to mark which entry a Message came through (`meta`, which the Hub passes untouched).
