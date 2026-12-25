@@ -165,7 +165,7 @@ async function screen(wait = 1500) {
   return JSON.parse(r.result.value)
 }
 
-// scene() and mapScene(): the first reading is after the usual 1.5 s. When it does not match, it reads again for up to SCENE_LATE_MS: a busy CI runner sometimes
+// scene(), mapScene() and refusalScene(): the first reading is after the usual 1.5 s. When it does not match, it reads again for up to SCENE_LATE_MS: a busy CI runner sometimes
 // still showed the scene before. A late match passes and says how late; a page that never gets there fails with the last reading
 const SCENE_LATE_MS = 10_000
 
@@ -228,14 +228,25 @@ function sceneProblems(s, expect, title) {
 }
 
 // 一覧のカードの、断られた attach の行 (C181). needles は行に含まれる語 (すべて)。null なら行はない
-async function refusalScene(label, name, needles) {
-  const s = await screen()
-  const card = s.cards.find((c) => c.name === name)
-  const got = card ? card.refusal : ''
-  // a missing card is a failure, not an empty line: the null case would pass on a card that is not shown
-  const ok = !!card && (needles === null ? got === '' : got !== '' && needles.every((n) => got.includes(n)))
+// stays: the line was already shown and must not go away, so one reading only: reading again would pass a line that vanished and came back
+async function refusalScene(label, name, needles, { stays = false } = {}) {
+  let s, card, got, ok
+  const read = async (wait) => {
+    s = await screen(wait)
+    card = s.cards.find((c) => c.name === name)
+    got = card ? card.refusal : ''
+    // a missing card is a failure, not an empty line: the null case would pass on a card that is not shown
+    ok = !!card && (needles === null ? got === '' : got !== '' && needles.every((n) => got.includes(n)))
+  }
+  await read()
+  const from = Date.now()
+  let late = ''
+  while (!ok && !stays && Date.now() - from < SCENE_LATE_MS) {
+    await read(250)
+    if (ok) late = ` (late: matched ${Date.now() - from} ms after the first reading)`
+  }
   if (!ok) failed++
-  console.log(`${ok ? 'ok' : 'NG'}  ${label}`)
+  console.log(`${ok ? 'ok' : 'NG'}  ${label}${late}`)
   if (!ok) console.log(`      「${got}」 (期待は ${needles === null ? 'なし' : JSON.stringify(needles)}; カード ${card ? 'あり' : 'なし'}; 見えているカード ${JSON.stringify(s.cards.map((c) => c.name))})`)
 }
 
@@ -2557,7 +2568,7 @@ try {
     await refusalScene('別のフォルダからの attach が断られ、カードに出る (C181)', 'refm.deployer', ['Attach refused', 'ref-refused', 'demo'])
     // 描き直し: 別の Mailbox への Stop で一覧を取り直しても、断られた行は残る
     await hook('refm.other', { hook_event_name: 'Stop', session_id: 's-ref-other' })
-    await refusalScene('一覧を描き直しても、断られた行は残る (C181)', 'refm.deployer', ['Attach refused', 'ref-refused'])
+    await refusalScene('一覧を描き直しても、断られた行は残る (C181)', 'refm.deployer', ['Attach refused', 'ref-refused'], { stays: true })
     // 持ち主が切り離され、持ち主のフォルダから attach が通る。Hub の記録が消え、行も消える (カードは同じプロジェクトに残す)
     await api('DELETE', `/attachments/${holder.attachmentId}`)
     await api('POST', '/mailboxes/refm.deployer/attach', { client: 'claude-code', cwd: holderFolder, sessionId: 's-ref-a2' })
