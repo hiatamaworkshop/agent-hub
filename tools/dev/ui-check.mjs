@@ -149,8 +149,8 @@ function cdp(method, params = {}) {
 }
 
 // 画面のカード (名前 → 状態の行と枠のクラス) と、タブのタイトル
-async function screen() {
-  await sleep(1500) // SSE → Mailbox 一覧の取り直し (300ms) → 描画
+async function screen(wait = 1500) {
+  await sleep(wait) // SSE → Mailbox 一覧の取り直し (300ms) → 描画
   const expr = `JSON.stringify({
     title: document.title,
     cards: [...document.querySelectorAll('#mailboxes .mb')].map((b) => ({
@@ -186,8 +186,23 @@ async function mapScene(label, expect) {
 
 let failed = 0
 // expect: Mailbox 名 → 状態の行の先頭 (例 'Needs you (request)')、または { state, doing } (doing は作業中の要旨の行)。title は タブのタイトルの先頭
+// The first reading is after screen()'s usual wait. When it does not match, it reads again for up to SCENE_LATE_MS: a busy CI runner sometimes
+// still showed the scene before. A late match passes and says how late; a page that never gets there fails with the last reading
+const SCENE_LATE_MS = 10_000
 async function scene(label, expect, title = 'agent-hub') {
-  const s = await screen()
+  let problems = sceneProblems(await screen(), expect, title)
+  const from = Date.now()
+  let late = ''
+  while (problems.length && Date.now() - from < SCENE_LATE_MS) {
+    problems = sceneProblems(await screen(250), expect, title)
+    if (!problems.length) late = ` (late: matched ${Date.now() - from} ms after the first reading)`
+  }
+  if (problems.length) failed++
+  console.log(`${problems.length ? 'NG' : 'ok'}  ${label}${late}`)
+  for (const p of problems) console.log(`      ${p}`)
+}
+
+function sceneProblems(s, expect, title) {
   const problems = []
   for (const [name, want] of Object.entries(expect)) {
     const { state, doing } = typeof want === 'string' ? { state: want } : want
@@ -197,9 +212,7 @@ async function scene(label, expect, title = 'agent-hub') {
     else if (doing !== undefined && card.doing !== doing) problems.push(`${name}: 要旨「${card.doing}」 (期待は「${doing}」)`)
   }
   if (!s.title.startsWith(title)) problems.push(`タブのタイトル「${s.title}」 (期待は「${title}」で始まる)`)
-  if (problems.length) failed++
-  console.log(`${problems.length ? 'NG' : 'ok'}  ${label}`)
-  for (const p of problems) console.log(`      ${p}`)
+  return problems
 }
 
 // 一覧のカードの、断られた attach の行 (C181). needles は行に含まれる語 (すべて)。null なら行はない
