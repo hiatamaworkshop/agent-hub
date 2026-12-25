@@ -128,8 +128,8 @@ describe('HubClient: the statuses that stay retried are unchanged (C185)', () =>
     const hc = new HubClient(cfgFor(hub.url), async () => undefined, (m) => logs.push(m))
     try {
       hc.start()
-      // the first attempt, then one more after the 1 s backoff
-      await until(() => hub.attempts() >= 2, 6000)
+      // the first attempt, then one more after the 1 s backoff. The log line is written after the answer arrives, so wait for it too
+      await until(() => hub.attempts() >= 2 && logs.length >= 2, 6000)
       assert.equal(hc.state, 'connecting', 'not terminated')
       assert.equal(hc.terminatedReason, undefined)
       assert.equal(hc.refusal, undefined)
