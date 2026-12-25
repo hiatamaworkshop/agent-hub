@@ -165,30 +165,42 @@ async function screen(wait = 1500) {
   return JSON.parse(r.result.value)
 }
 
+// scene() and mapScene(): the first reading is after the usual 1.5 s. When it does not match, it reads again for up to SCENE_LATE_MS: a busy CI runner sometimes
+// still showed the scene before. A late match passes and says how late; a page that never gets there fails with the last reading
+const SCENE_LATE_MS = 10_000
+
 // 地図の You ノード (C127)。地図を出して、人のノードの状態の行と枠を読む。読んだあと、出す前の状態に戻す (本文の場面は一覧を見る)。
 // expect: 'Your move' (その行と薄い枠がある) / 'Needs you' (Needs you の行で、Your move はない) / 'none' (状態の行も Your move もない) / 'no move' (Your move はない)
 async function mapScene(label, expect) {
   const was = (await cdp('Runtime.evaluate', { expression: "(() => { const was = !$('map').hidden; if (!was) $('mapToggle').click(); return was })()", returnByValue: true })).result.value
   await sleep(1500)
   const expr = `JSON.stringify((() => { const n = document.querySelector('#map .mapnode.human'); const s = n && n.querySelector('.state'); return { cls: n ? n.className : '', state: s ? s.textContent : '' } })())`
-  const got = JSON.parse((await cdp('Runtime.evaluate', { expression: expr, returnByValue: true })).result.value)
+  const read = async () => JSON.parse((await cdp('Runtime.evaluate', { expression: expr, returnByValue: true })).result.value)
+  const matches = (got) => {
+    const move = got.cls.includes('st-move')
+    return expect === 'Your move' ? got.state === 'Your move' && move && !got.cls.includes('st-you')
+      : expect === 'Needs you' ? got.state.startsWith('Needs you') && !move
+      : expect === 'none' ? got.state === '' && !move
+      : !move
+  }
+  let got = await read()
+  let ok = matches(got)
+  const from = Date.now()
+  let late = ''
+  while (!ok && Date.now() - from < SCENE_LATE_MS) {
+    await sleep(250)
+    got = await read()
+    ok = matches(got)
+    if (ok) late = ` (late: matched ${Date.now() - from} ms after the first reading)`
+  }
   if (!was) await cdp('Runtime.evaluate', { expression: "$('mapToggle').click()", returnByValue: true })
-  const move = got.cls.includes('st-move')
-  const ok =
-    expect === 'Your move' ? got.state === 'Your move' && move && !got.cls.includes('st-you')
-    : expect === 'Needs you' ? got.state.startsWith('Needs you') && !move
-    : expect === 'none' ? got.state === '' && !move
-    : !move
   if (!ok) failed++
-  console.log(`${ok ? 'ok' : 'NG'}  ${label}`)
+  console.log(`${ok ? 'ok' : 'NG'}  ${label}${late}`)
   if (!ok) console.log(`      ${JSON.stringify(got)} (期待は ${expect})`)
 }
 
 let failed = 0
 // expect: Mailbox 名 → 状態の行の先頭 (例 'Needs you (request)')、または { state, doing } (doing は作業中の要旨の行)。title は タブのタイトルの先頭
-// The first reading is after screen()'s usual wait. When it does not match, it reads again for up to SCENE_LATE_MS: a busy CI runner sometimes
-// still showed the scene before. A late match passes and says how late; a page that never gets there fails with the last reading
-const SCENE_LATE_MS = 10_000
 async function scene(label, expect, title = 'agent-hub') {
   let problems = sceneProblems(await screen(), expect, title)
   const from = Date.now()
