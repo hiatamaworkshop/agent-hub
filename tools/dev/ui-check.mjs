@@ -165,8 +165,8 @@ async function screen(wait = 1500) {
   return JSON.parse(r.result.value)
 }
 
-// scene(), mapScene() and refusalScene(): the first reading is after the usual 1.5 s. When it does not match, it reads again for up to SCENE_LATE_MS: a busy CI runner sometimes
-// still showed the scene before. A late match passes and says how late; a page that never gets there fails with the last reading
+// scene(), mapScene(), refusalScene() and stateScene(): the first reading is after the usual 1.5 s. When it does not match, it reads again for
+// up to SCENE_LATE_MS: a busy CI runner sometimes still showed the scene before. A late match passes and says how late; a page that never gets there fails with the last reading
 const SCENE_LATE_MS = 10_000
 
 // 地図の You ノード (C127)。地図を出して、人のノードの状態の行と枠を読む。読んだあと、出す前の状態に戻す (本文の場面は一覧を見る)。
@@ -250,14 +250,24 @@ async function refusalScene(label, name, needles, { stays = false } = {}) {
   if (!ok) console.log(`      「${got}」 (期待は ${needles === null ? 'なし' : JSON.stringify(needles)}; カード ${card ? 'あり' : 'なし'}; 見えているカード ${JSON.stringify(s.cards.map((c) => c.name))})`)
 }
 
-// 一覧のカードの状態の行。want は 'Working?' (推測の印あり) / 'Working' (印なし: 信号) など、状態の行の先頭 (印を含む)
-async function stateScene(label, name, want) {
-  const s = await screen()
-  const card = s.cards.find((c) => c.name === name)
-  const got = card ? card.state : ''
-  const ok = !!card && got.startsWith(want)
+// 一覧のカードの状態の行。want は状態の行の先頭。'Working?' は推測の印あり、'Working ·' は印なし (信号)。'Working' はどちらにも合う
+// stays: the state was already shown and must not change, so one reading only (as in refusalScene)
+async function stateScene(label, name, want, { stays = false } = {}) {
+  let card, got, ok
+  const read = async (wait) => {
+    card = (await screen(wait)).cards.find((c) => c.name === name)
+    got = card ? card.state : ''
+    ok = !!card && got.startsWith(want)
+  }
+  await read()
+  const from = Date.now()
+  let late = ''
+  while (!ok && !stays && Date.now() - from < SCENE_LATE_MS) {
+    await read(250)
+    if (ok) late = ` (late: matched ${Date.now() - from} ms after the first reading)`
+  }
   if (!ok) failed++
-  console.log(`${ok ? 'ok' : 'NG'}  ${label}`)
+  console.log(`${ok ? 'ok' : 'NG'}  ${label}${late}`)
   if (!ok) console.log(`      「${got}」 (期待は「${want}」で始まる; カード ${card ? 'あり' : 'なし'})`)
 }
 
@@ -530,7 +540,7 @@ try {
   {
     const oldNotice = await api('POST', '/messages', { kind: 'notice', to: { type: 'mailbox', id: 'demo.old' }, body: 'C187 check: a notice after the old request' })
     await api('POST', `/attachments/${old.attachmentId}/ack`, { upTo: oldNotice.seq })
-    await stateScene('5 日前の依頼のあとに通知が渡った: 窓の外なので Stopped, no reply のまま (C187)', 'demo.old', 'Stopped, no reply')
+    await stateScene('5 日前の依頼のあとに通知が渡った: 窓の外なので Stopped, no reply のまま (C187)', 'demo.old', 'Stopped, no reply', { stays: true })
   }
   const jump = await cdp('Runtime.evaluate', {
     expression: `(async () => {
@@ -2585,7 +2595,7 @@ try {
     await ackAll(nev.attachmentId)
     await stateScene('Events のない session に開いた依頼が渡った: 推測の Working? (C183)', 'nev.deployer', 'Working?')
     await ping()
-    await stateScene('SSE で一覧を描き直しても、Working? の印は残る (C183)', 'nev.deployer', 'Working?')
+    await stateScene('SSE で一覧を描き直しても、Working? の印は残る (C183)', 'nev.deployer', 'Working?', { stays: true })
     await api('POST', '/messages', { kind: 'reply', replyTo: r1.id, body: 'done' }, asNev)
     await stateScene('返信した依頼は Events がなくても Idle (C183)', 'nev.deployer', 'Idle')
     const r2 = await api('POST', '/messages', { kind: 'request', to: { type: 'mailbox', id: 'nev.deployer' }, body: 'GOAL: C183 second request' })
@@ -2593,7 +2603,7 @@ try {
     await ping()
     await stateScene('次の依頼がまた推測の Working? (C183)', 'nev.deployer', 'Working?')
     await hook('nev.deployer', { hook_event_name: 'SessionStart', session_id: 's-nev', source: 'startup' })
-    await stateScene('Event が届くと推測ではなくなり、印が消える (C183)', 'nev.deployer', 'Working')
+    await stateScene('Event が届くと推測ではなくなり、印が消える (C183)', 'nev.deployer', 'Working ·')
     const after = await screen()
     const nevCard = after.cards.find((c) => c.name === 'nev.deployer')
     if (nevCard && nevCard.state.includes('Working?')) { failed++; console.log('NG  Event が届いたあとも Working? の印が残っている') }
@@ -2607,7 +2617,7 @@ try {
       await stateScene('Events のない session に開いた依頼が渡った (C187 の前置き)', 'nev.notice', 'Working?')
       await api('POST', '/messages', { kind: 'notice', to: { type: 'mailbox', id: 'nev.notice' }, body: 'C187: a notice after the open request' })
       await ackAll(nevn.attachmentId)
-      await stateScene('開いた依頼のあとに通知が渡った: 依頼の時刻で推測の Working? (C187)', 'nev.notice', 'Working?')
+      await stateScene('開いた依頼のあとに通知が渡った: 依頼の時刻で推測の Working? (C187)', 'nev.notice', 'Working?', { stays: true })
       await api('POST', '/messages', { kind: 'reply', replyTo: rq.id, body: 'done' }, { 'x-hub-attachment': nevn.attachmentId })
       await stateScene('依頼に返信すると、通知だけが残っても Idle (C187)', 'nev.notice', 'Idle')
     }
@@ -2653,7 +2663,7 @@ try {
     await agHook('SessionStart')
     const agReq = await api('POST', '/messages', { kind: 'request', to: { type: 'mailbox', id: 'ag.deployer' }, body: 'GOAL: C182 model and turn end' })
     await ackAll(agAttach.attachmentId)
-    await stateScene('Antigravity: 依頼が渡った。Events があるので Working (推測の Working? ではない) (C182)', 'ag.deployer', 'Working')
+    await stateScene('Antigravity: 依頼が渡った。Events があるので Working (推測の Working? ではない) (C182)', 'ag.deployer', 'Working ·')
     const agWorking = (await screen()).cards.find((c) => c.name === 'ag.deployer')
     verify('Antigravity: Events があれば Working に ? は付かない (C182)', !!agWorking && agWorking.state.startsWith('Working') && !agWorking.state.includes('?'), agWorking)
     await api('POST', '/messages', { kind: 'reply', replyTo: agReq.id, body: 'done' }, { 'x-hub-attachment': agAttach.attachmentId })
