@@ -63,6 +63,20 @@ export function wtSeparatorError(parts: string[]): string | null {
   return bad === undefined ? null : `Windows Terminal reads ';' as a command separator, so it cannot open a tab for "${bad}". Use --tabs window, or a folder name without ';'`
 }
 
+// A tmux server keeps the environment of the client that started it and gives it to every later window, so a Hub's tab that starts the
+// server would leave the human's token there for the roles' tabs (C211). Run `open`, then take the token out of the server again.
+// A token that was there before is the user's own setting and stays. Returns open's result
+export function withoutTokenInTmuxServer<T>(tmux: (args: string[]) => number | null, open: () => T): T {
+  const before = tmux(['show-environment', '-g', 'HUB_USER_TOKEN']) === 0
+  try {
+    return open()
+  } finally {
+    if (!before && tmux(['show-environment', '-g', 'HUB_USER_TOKEN']) === 0 && tmux(['set-environment', '-gu', 'HUB_USER_TOKEN']) !== 0) {
+      console.warn('WARNING: HUB_USER_TOKEN is still in the tmux server\'s environment, so later tabs get it. Remove it: tmux set-environment -gu HUB_USER_TOKEN')
+    }
+  }
+}
+
 // Open the tab. Returns an error message, or null when the opener ran
 export function openTab(opener: Exclude<Opener, 'print'>, title: string, cwd: string, argv: string[], env: NodeJS.ProcessEnv = process.env): string | null {
   if (opener === 'wt') {
@@ -74,7 +88,10 @@ export function openTab(opener: Exclude<Opener, 'print'>, title: string, cwd: st
     && spawnSync('tmux', ['has-session', '-t', TMUX_SESSION], { stdio: 'ignore' }).status === 0
   const l = launchFor(opener, title, cwd, argv, { insideTmux, tmuxSessionExists })
   // Not windowsHide: wt.exe and start pass the hidden flag on, and the tab would run in an invisible console
-  const r = spawnSync(l.file, l.args, { cwd, stdio: ['ignore', 'ignore', 'pipe'], encoding: 'utf8', windowsHide: false, windowsVerbatimArguments: l.verbatim })
+  const run = () => spawnSync(l.file, l.args, { cwd, stdio: ['ignore', 'ignore', 'pipe'], encoding: 'utf8', windowsHide: false, windowsVerbatimArguments: l.verbatim })
+  const r = opener === 'tmux' && process.env.HUB_USER_TOKEN
+    ? withoutTokenInTmuxServer((args) => spawnSync('tmux', args, { stdio: 'ignore' }).status, run)
+    : run()
   if (r.error) return `${l.file}: ${r.error.message}`
   if (r.status !== 0) return `${l.file} ended with exit code ${r.status}${r.stderr?.trim() ? `: ${r.stderr.trim()}` : ''}`
   return null

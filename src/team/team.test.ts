@@ -15,7 +15,7 @@ import { Hub } from '../hub/hub.js'
 import { Store } from '../hub/store.js'
 import { hooksForStart, noTokenOutcome, printUiUrl, uiFragment, uiUrl } from './team.js'
 import { sessionEnv, userTokenUiLine, withoutUserToken, withUserToken } from './session-env.js'
-import { detectOpener, launchFor, wtSeparatorError } from './tabs.js'
+import { detectOpener, launchFor, withoutTokenInTmuxServer, wtSeparatorError } from './tabs.js'
 
 const tmp = () => mkdtempSync(join(tmpdir(), 'agent-hub-team-'))
 
@@ -274,6 +274,8 @@ test('a session\'s environment never has HUB_USER_TOKEN, and the UI line for a u
   assert.equal(env.HUB_TOKEN, 'agent')
   assert.equal(env.PATH, 'p')
   assert.equal(withoutUserToken({ HUB_USER_TOKEN: 'x', A: '1' }).HUB_USER_TOKEN, undefined)
+  // Windows finds the variable by any case of its name (C211)
+  assert.deepEqual(withoutUserToken({ hub_user_token: 'x', Hub_User_Token: 'y', A: '1' }), { A: '1' })
   const line = userTokenUiLine('http://127.0.0.1:7777', 'C:\\w', uiFragment('C:\\w'))
   assert.match(line, /HUB_USER_TOKEN/)
   assert.ok(!line.includes('?token=agent') && !/token=[A-Za-z0-9]{8,}/.test(line))
@@ -311,6 +313,31 @@ test('withUserToken: the variable exists only while the Hub\'s tab is opened, an
   assert.equal(process.env.HUB_USER_TOKEN, undefined)
   withUserToken(undefined, () => { seen = process.env.HUB_USER_TOKEN })
   assert.equal(seen, undefined)
+})
+
+test('withoutTokenInTmuxServer: a token the Hub\'s tab put in the tmux server is removed, also on a throw; one that was there before stays (C211)', () => {
+  const fake = (inServer: boolean) => {
+    const s = { inServer, removed: 0 }
+    const tmux = (args: string[]): number => {
+      if (args[0] === 'show-environment') return s.inServer ? 0 : 1
+      assert.deepEqual(args, ['set-environment', '-gu', 'HUB_USER_TOKEN'])
+      s.inServer = false
+      s.removed++
+      return 0
+    }
+    return { s, tmux }
+  }
+  const fresh = fake(false)
+  assert.equal(withoutTokenInTmuxServer(fresh.tmux, () => { fresh.s.inServer = true; return 'opened' }), 'opened')
+  assert.deepEqual(fresh.s, { inServer: false, removed: 1 })
+  assert.throws(() => withoutTokenInTmuxServer(fresh.tmux, () => { fresh.s.inServer = true; throw new Error('no tab') }), /no tab/)
+  assert.equal(fresh.s.inServer, false)
+  const running = fake(false)
+  withoutTokenInTmuxServer(running.tmux, () => undefined)
+  assert.equal(running.s.removed, 0)
+  const users = fake(true)
+  withoutTokenInTmuxServer(users.tmux, () => undefined)
+  assert.deepEqual(users.s, { inServer: true, removed: 0 })
 })
 
 test('printUiUrl: a Hub not using the user token that this terminal has gets one warning; a Hub using it, or no token here, none (C210)', async () => {

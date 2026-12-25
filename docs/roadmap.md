@@ -25,6 +25,8 @@ Open items are written as `### C<n>. Title` sections under "Items" at the end (d
 
 In the order they will be taken up. Only items without a status line and blocked items are listed (titles come from the index). Reordering is a human's decision.
 
+- [ ] C211
+
 (Items with a status line are listed under "Items".)
 
 ## P0: One round trip in one session (done 2026-10-16)
@@ -726,7 +728,7 @@ In the order they will be taken up. Only items without a status line and blocked
   - Changed: `src/team/session-env.ts` (`withUserToken`, `USER_TOKEN_UNUSED_WARNING`), `src/team/team.ts` (the Hub's tab opened with the variable and no other tab; one line for `--tabs print`; `printUiUrl` warns when the terminal has the token and the Hub does not use it), usage.md, `src/team/team.test.ts`.
   - Checked: `npm test` 964/964 from Git Bash; `typecheck`, `build` and `docs:check` pass.
   - Not checked: no reviewer read it; a real Hub tab opened by `hub-team` in Windows Terminal or tmux was not seen, so whether each opener passes the variable on is unknown (the warning is the check that does not depend on it).
-  - Review (2026-12-25): a session with no part in the work read `f2b760e` against main @ `3e90eb8` and ran the real `openTab` with a fake token. Windows Terminal and the console window: the Hub's tab got it, the next tab did not. One finding, tmux 3.3a (Linux container): when the Hub's tab starts the tmux server, the token enters the server's global environment, so every later tab gets it and `tmux show-environment -g` shows it, against usage.md's "to no other" (`agent` still drops it from claude's own environment). With a tmux server already running, the Hub's tab does not get it, and the warning covers that. The finding is not fixed.
+  - Review (2026-12-25): a session with no part in the work read `f2b760e` against main @ `3e90eb8` and ran the real `openTab` with a fake token. Windows Terminal and the console window: the Hub's tab got it, the next tab did not. One finding, tmux 3.3a (Linux container): when the Hub's tab starts the tmux server, the token enters the server's global environment, so every later tab gets it and `tmux show-environment -g` shows it, against usage.md's "to no other" (`agent` still drops it from claude's own environment). With a tmux server already running, the Hub's tab does not get it, and the warning covers that. The finding is C211.
 - [x] C207 Keep an agent from sending as the human (2026-12-22, closed on the user's word after the review; reviewed 2026-12-22)
   - Raised 2026-12-22 by a harness audit in the planning session; the direction, an opt-in second token `HUB_USER_TOKEN`, was decided the same day by the user. Done in the planning session, without the Hub. Commits `944f264`, `df05fd0`, `8bc4619`.
   - Changed: `src/hub/auth.ts`, `app.ts` (a send without an Attachment by `HUB_TOKEN` is 403 `user_token_required` once the user token is set; the cookie and `?token=` come from the user token alone), `src/hub/user-token.ts` and `main.ts` (the start rules, the UI line, the log's redaction), `src/team/session-env.ts` with `agent.ts` and `team.ts`, `compose.yaml`, `.env.example`, design.md §4, protocol.md §1 and §2, usage.md, conventions-log.md, `src/hub/user-token.test.ts` (including a real Hub process).
@@ -1373,3 +1375,21 @@ Raised 2026-11-25 with C196. If Claude Code registers a channel server that nego
 Status: held(after C11; the shape of `CHANGED` is not declared yet)
 
 Split from C123 on 2026-11-29. A deployer's reply whose `CHANGED` lists `src/` but no `docs/` is a likely case of docs falling behind (design.md §3.12, layer 1). Whether it is read by the Hub (once C11 declares message shapes) or by the leader's checking steps is open.
+
+### C211. Keep the user token out of a tmux server and out of any-case variable names
+
+Raised 2026-12-25 from the review of C210; the user asked for the fix the same day. Two ways `HUB_USER_TOKEN` (C207) stays within a role session's reach:
+
+- **tmux.** When the Hub's tab starts the tmux server, the server keeps the token in its global environment and gives it to every later window, against usage.md's "to no other" (design.md §6.1y). `agent` drops it from claude's environment, but the session can run `tmux show-environment -g`.
+- **Case.** `withoutUserToken` drops the exact name only. Windows finds a variable by any case, so one set as `hub_user_token` reaches a session started with `agent`.
+
+The limit in design.md §4 stays: a session runs as the same OS user and can read another process's environment.
+
+Done 2026-12-25 in the planning session, without the Hub. `withoutTokenInTmuxServer` (`src/team/tabs.ts`) removes the token from the server after the Hub's tab opens, unless it was there before; `withoutUserToken` compares names in any case. Run through the real `openTab` with a fake token on tmux 3.3a (Linux container): fresh server, the Hub's tab has it, the next tab and the global environment do not; server already running, no tab has it; set by the user before, left as it was. Windows Terminal and the console window behave as before. `npm test` 965/965, `typecheck`, `build` and `docs:check` pass. Not checked: macOS's Terminal; a full `team` start on tmux. Not reviewed; the close waits for the user's word.
+
+#### Done when
+- [x] With the tmux opener and no server running, the Hub's tab gets the token, a role's tab opened after it does not, and `tmux show-environment -g` does not show it (run on a real tmux)
+- [x] A token that was in the tmux server before `team` ran is left as it was
+- [x] `withoutUserToken` drops the variable in any case of its name
+- [x] Tests cover the three lines above (tmux by a stand-in), and usage.md and design.md §6.1y say what tmux does
+- [x] `npm test`, `npm run typecheck`, `npm run build` and `npm run docs:check` pass (the item's own close reminder is not counted)

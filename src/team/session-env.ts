@@ -2,8 +2,8 @@
 // even when the terminal that started the team has HUB_USER_TOKEN set. HUB_TOKEN is the one the hooks and the shim need
 
 export function withoutUserToken(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
-  const { HUB_USER_TOKEN: _dropped, ...rest } = env
-  return rest
+  // Any case: Windows reads a variable by any case of its name, and a copy of process.env keeps the case it was set with (C211)
+  return Object.fromEntries(Object.entries(env).filter(([k]) => k.toUpperCase() !== 'HUB_USER_TOKEN'))
 }
 
 export function sessionEnv(base: NodeJS.ProcessEnv, extra: Record<string, string>): NodeJS.ProcessEnv {
