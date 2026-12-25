@@ -1367,7 +1367,7 @@ The list was written on 2026-11-16 from the §6.1 entries, each observed on its 
 - B4: `</channel>` in the body arrived as `<\/channel>`, the outer tag whole; `probe_quote` arrived as `a&quot;b&lt;c&gt;&amp;d`.
 - B5, B6: every hook input had `session_id` and `cwd`, `Stop` had `background_tasks`, `X-Hub-Mailbox` expanded; `HUB_MAILBOX` inherited; `CLAUDE_CODE_SESSION_ID` equal to the hooks' `session_id`.
 - B7: question: notification sent 16 s into the wait, the question answered 36 minutes later with the user's own choice, the notification handed over after it. Permission (mode `manual`): two dialogs in a row (the request had been entered twice), the notification sent 11 s after the first `permission_prompt`, handed over after both tools ran.
-- B8: started without the flag, `/case/hello` was followed by no turn within 2 minutes. What the screen showed was not reported.
+- B8: started without the flag, `/case/hello` was followed by no turn within 2 minutes; the user saw no notification and no error.
 - B9: in a separate third session (nothing had been typed after `/clear` in the first), `/clear` changed the `session_id` of the `Stop` hooks (`7b928be2…` to `a2235c38…`), `X-Hub-Mailbox` on both. `delivery-report.mjs` reads B9 from the first session only, so this row was read from the log by hand.
 - Step 1 of `tools/probe/README.md` does not set `PROBE_TOKEN`; it was set for this run, as the hooks need it to be recorded.
 
